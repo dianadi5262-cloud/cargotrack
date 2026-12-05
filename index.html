@@ -68,18 +68,265 @@
   .landing-footer { background:#1f2937; color:#fff; padding:40px 20px; text-align:center; }
   .landing-footer p { color:#9ca3af; font-size:14px; margin-top:8px; }
   
-  /* ===== АВТОРИЗАЦИЯ ===== */
-  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.5); display:none; align-items:center; justify-content:center; z-index:300; backdrop-filter:blur(4px); }
-  .modal-overlay.active { display:flex; }
-  .modal-box { background:#fff; border-radius:16px; padding:32px; width:90%; max-width:420px; box-shadow:0 20px 40px rgba(0,0,0,0.15); position:relative; text-align:center; }
-  .modal-close { position:absolute; top:12px; right:16px; background:none; border:none; font-size:22px; cursor:pointer; color:#9ca3af; }
-  .modal-close:hover { color:#374151; }
-  .modal-box h3 { font-size:20px; margin-bottom:12px; }
-  .modal-box p { color:#6b7280; margin-bottom:24px; font-size:14px; line-height:1.5; }
-  .modal-box .modal-buttons { display:flex; gap:10px; justify-content:center; }
-  .modal-box .modal-buttons button { flex:1; }
-  .btn-google { width:100%; padding:12px; border:1px solid #d1d5db; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; background:#fff; color:#374151; }
-  .btn-google:hover { background:#f9fafb; }
+ // ===== АВТОРИЗАЦИЯ - новый пользователь БЕЗ подписки =====
+auth.onAuthStateChanged(async (user) => {
+  if(user) {
+    currentUser = user;
+    let userDoc = await db.collection('users').doc(user.uid).get();
+    if(!userDoc.exists) {
+      // НОВЫЙ ПОЛЬЗОВАТЕЛЬ - БЕЗ ПОДПИСКИ
+      await db.collection('users').doc(user.uid).set({
+        name:user.displayName||user.email?.split('@')[0]||'Пользователь',
+        email:user.email||'',
+        plan:null,  // БЕЗ ПОДПИСКИ
+        createdAt:Date.now(),
+        status:'active',
+        planExpiry:null
+      });
+      userDoc = await db.collection('users').doc(user.uid).get();
+    }
+    userData = userDoc.data();
+    applyUserData();
+    showApp();
+  } else {
+    currentUser = null;
+    userData = null;
+    showLanding();
+  }
+});}
+
+  // ===== ПОКАЗАТЬ ПРИЛОЖЕНИЕ С ЗАГРУЗКОЙ ЛИСТОВ =====
+function showApp() {
+  if(!currentUser || !userData) return;
+  
+  document.getElementById('landingPage').style.display = 'none';
+  document.getElementById('appLayout').classList.add('active');
+  document.getElementById('sidebar').style.display = 'flex';
+  document.getElementById('chatWidget').style.display = 'none';
+  
+  document.getElementById('profileName').value = userName;
+  document.getElementById('profileEmail').value = userEmail;
+  document.getElementById('profileId').value = '#CT-' + currentUser.uid.slice(0,8).toUpperCase();
+  document.getElementById('feedbackName').value = userName;
+  document.getElementById('feedbackEmail').value = FEEDBACK_EMAIL;
+  
+  updateProfileDisplay();
+  buildSidebar();
+  updateHeaderTitle();
+  updatePlanDisplay();
+  updateSubscriptionsDisplay();
+  updateSupportSLA();
+  updateFeedbackAccess();
+  
+  // Сбрасываем активный лист перед загрузкой
+  activeSheetId = null;
+  
+  // Запускаем слушатель и ждём загрузки
+  attachSheetsListener();
+}
+// ===== ЗАГРУЗКА ЛИСТОВ С ОЖИДАНИЕМ =====
+function attachSheetsListener() {
+  if(!currentUser) return;
+  
+  if(sheetsListenerUnsub) {
+    sheetsListenerUnsub();
+    sheetsListenerUnsub = null;
+  }
+  
+  console.log('🔍 Загружаем листы для userId:', currentUser.uid);
+  
+  sheetsListenerUnsub = db.collection('sheets')
+    .where('userId','==',currentUser.uid)
+    .onSnapshot(snap => {
+      console.log('📦 Получено листов из Firebase:', snap.docs.length);
+      sheetsCache = snap.docs.map(d => ({id:d.id,...d.data()}));
+      // Сортируем по дате создания
+      sheetsCache.sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
+      
+      // Если есть листы и активный не выбран - выбираем первый
+      if(sheetsCache.length > 0 && !activeSheetId) { 
+        activeSheetId = sheetsCache[0].id; 
+        console.log('✅ Активный лист установлен:', activeSheetId);
+      }
+      
+      renderWorkspace();
+    }, err => { 
+      console.error('❌ Ошибка загрузки листов:', err); 
+      setSync('offline'); 
+    });
+}
+
+// ===== УДАЛЕНИЕ ЛИСТА С ЗАКРЫТИЕМ МОДАЛКИ =====
+async function deleteCurrentSheet() { 
+  if(sheetsCache.length<=1) return alert('Нельзя удалить последний');
+  const s=getCurrentSheet();
+  if(!s) return;
+  if(!confirm('Удалить "'+s.name+'"?')) return;
+  
+  setSync('syncing');
+  const snap=await db.collection('sheets').doc(s.id).collection('items').get();
+  const batch=db.batch();
+  snap.forEach(d=>batch.delete(d.ref));
+  batch.delete(db.collection('sheets').doc(s.id));
+  await batch.commit();
+  
+  // Закрываем модалку настроек
+  closeModal('settingsModal');
+  
+  activeSheetId=sheetsCache.find(x=>x.id!==s.id)?.id;
+  attachItemsListener();
+  render();
+}
+
+// ===== ПЕРЕТАСКИВАНИЕ ЛИСТОВ (DRAG & DROP) =====
+function enableDragAndDrop() {
+  const tabsContainer = document.getElementById('sheetTabs');
+  if(!tabsContainer) return;
+  
+  let draggedTab = null;
+  
+  tabsContainer.addEventListener('dragstart', (e) => {
+    if(e.target.classList.contains('sheet-tab')) {
+      draggedTab = e.target;
+      e.target.style.opacity = '0.5';
+      e.dataTransfer.effectAllowed = 'move';
+    }
+  });
+  
+  tabsContainer.addEventListener('dragend', (e) => {
+    if(e.target.classList.contains('sheet-tab')) {
+      e.target.style.opacity = '1';
+      draggedTab = null;
+    }
+  });
+  
+  tabsContainer.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    
+    const afterElement = getDragAfterElement(tabsContainer, e.clientX);
+    if(draggedTab) {
+      if(afterElement == null) {
+        tabsContainer.appendChild(draggedTab);
+      } else {
+        tabsContainer.insertBefore(draggedTab, afterElement);
+      }
+    }
+  });
+}
+
+function getDragAfterElement(container, x) {
+  const draggableElements = [...container.querySelectorAll('.sheet-tab:not([style*="opacity: 0.5"])')];
+  
+  return draggableElements.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = x - box.left - box.width / 2;
+    if(offset < 0 && offset > closest.offset) {
+      return { offset: offset, element: child };
+    } else {
+      return closest;
+    }
+  }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+// В функции render() добавь после рендера табов:
+function render() {
+  const sheet=getCurrentSheet();
+  if(!sheet){document.getElementById('sheetTabs').innerHTML='<div style="color:#9ca3af">Нет листов.</div>';return;}
+  
+  document.getElementById('sheetTabs').innerHTML=sheetsCache.map(s=>
+    '<div class="sheet-tab '+(s.id===activeSheetId?'active':'')+'" onclick="switchSheet(\''+s.id+'\')" draggable="true" title="Перетащи для изменения порядка">'+s.name+'</div>'
+  ).join('');
+  
+  // Включаем drag & drop
+  enableDragAndDrop();
+  
+  document.getElementById('sheetTitleDisplay').textContent=sheet.name;
+  document.getElementById('dispRate').textContent=sheet.rate;
+  document.getElementById('dispComm').textContent=sheet.comm;
+  document.getElementById('userNameDisplay').textContent = userName;
+  const memOpts=sheet.members.map(m=>'<option>'+m+'</option>').join('');
+  document.getElementById('addMember').innerHTML=memOpts;
+  document.getElementById('summaryMember').innerHTML='<option value="all">Все участники</option>'+memOpts;
+  const saved = localStorage.getItem('lastMember_' + activeSheetId);
+  if(saved && sheet.members.includes(saved)) document.getElementById('addMember').value = saved;
+  else if(sheet.members.length > 0) document.getElementById('addMember').value = sheet.members[0];
+  document.getElementById('addComm').value=sheet.comm;
+  renderTable();renderTotals();renderCalc();
+}
+// ===== СМЕНА ТАРИФА В АДМИНКЕ С ОПЦИЕЙ "БЕЗ ПОДПИСКИ" =====
+async function changeUserPlan(userId) {
+  const user=allUsers.find(u=>u.id===userId);
+  if(!user) return;
+  
+  const input=prompt(
+    'Новый тариф и дата окончания\n' +
+    'Формат: тариф|ГГГГ-ММ-ДД\n' +
+    'Пример: start|2027-02-01\n\n' +
+    'Доступные тарифы: start, optimal, scale, none\n' +
+    'none = без подписки',
+    (user.plan||'none')+'|2027-02-01'
+  );
+  
+  if(!input) return;
+  
+  const parts = input.split('|');
+  const np = parts[0].trim().toLowerCase();
+  const dateStr = parts[1] ? parts[1].trim() : null;
+  
+  if(!['start','optimal','scale','none'].includes(np)){
+    showToast('Неверный тариф. Используйте start/optimal/scale/none','error');
+    return;
+  }
+  
+  let expiryTime = null;
+  if (np !== 'none' && dateStr) {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) {
+      showToast('Неверный формат даты. Используйте ГГГГ-ММ-ДД','error');
+      return;
+    }
+    expiryTime = d.getTime();
+  }
+  
+  await db.collection('users').doc(userId).update({
+    plan: np === 'none' ? null : np,
+    planExpiry: expiryTime
+  });
+  
+  const planName = np === 'none' ? 'Без подписки' : PLAN_NAMES[np];
+  const expiryText = expiryTime ? ', действует до '+new Date(expiryTime).toLocaleDateString('ru-RU') : '';
+  showToast('Тариф: '+planName+expiryText,'success');
+  loadAdminData().then(renderUsersTable);
+}
+// ===== ПРОВЕРКА ИСТЕЧЕНИЯ ПОДПИСКИ ПО ДАТЕ =====
+function checkSubscriptionExpiry() {
+  if(!userData || !userPlanExpiryDate) {
+    userSubscriptionExpired = false;
+    return;
+  }
+  
+  const now = Date.now();
+  userSubscriptionExpired = now > userPlanExpiryDate;
+  
+  if(userSubscriptionExpired) {
+    console.log('⚠️ Подписка истекла:', new Date(userPlanExpiryDate).toLocaleDateString('ru-RU'));
+  }
+}
+
+// Вызывай эту функцию в applyUserData():
+function applyUserData() {
+  if(!currentUser || !userData) return;
+  userName = userData.name || 'Пользователь';
+  userEmail = userData.email || '';
+  userPlan = userData.plan || null;
+  userHasSubscription = !!userData.plan;
+  userIsAuthorized = true;
+  userPlanExpiryDate = userData.planExpiry || null;
+  
+  // Проверяем истечение подписки
+  checkSubscriptionExpiry();
+}
   
   /* ===== РАБОЧАЯ СРЕДА ===== */
   .app-layout { display:none; min-height:100vh; }
