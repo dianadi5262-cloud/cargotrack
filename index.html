@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CargoTrack — Учёт совместных покупок</title>
+<title>CargoTrack</title>
+<!-- ИКОНКА ГРУЗОВИКА ДЛЯ ВКЛАДКИ -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚛</text></svg>">
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -680,6 +683,7 @@ let userIsAuthorized = false;
 let userSubscriptionExpired = false;
 let userPlanExpiryDate = null;
 const scannerState = {};
+let sheetsListenerUnsub = null;
 
 // ===== АВТОРИЗАЦИЯ =====
 auth.onAuthStateChanged(async (user) => {
@@ -732,7 +736,7 @@ function showLanding() {
 }
 
 function showApp() {
-  if(!currentUser || !userData) return; // ЗАЩИТА: не показываем app без данных
+  if(!currentUser || !userData) return;
   
   document.getElementById('landingPage').style.display = 'none';
   document.getElementById('appLayout').classList.add('active');
@@ -753,6 +757,7 @@ function showApp() {
   updateSupportSLA();
   updateFeedbackAccess();
   
+  // ВАЖНО: Запускаем слушатель листов ТОЛЬКО когда пользователь загружен
   attachSheetsListener();
   
   showSection('workspace');
@@ -943,17 +948,32 @@ function setSync(state) {
 }
 
 function attachSheetsListener() {
-  if(!currentUser) return; // ЗАЩИТА: не подписываемся без пользователя
-  db.collection('sheets').where('userId','==',currentUser.uid).orderBy('createdAt').onSnapshot(snap => {
-    sheetsCache = snap.docs.map(d => ({id:d.id,...d.data()}));
-    if(!activeSheetId && sheetsCache.length) { activeSheetId = sheetsCache[0].id; attachItemsListener(); }
-    renderWorkspace();
-  }, err => { console.error(err); setSync('offline'); });
+  if(!currentUser) return;
+  
+  // Отключаем старый слушатель если был
+  if(sheetsListenerUnsub) {
+    sheetsListenerUnsub();
+    sheetsListenerUnsub = null;
+  }
+  
+  sheetsListenerUnsub = db.collection('sheets')
+    .where('userId','==',currentUser.uid)
+    .orderBy('createdAt')
+    .onSnapshot(snap => {
+      sheetsCache = snap.docs.map(d => ({id:d.id,...d.data()}));
+      if(!activeSheetId && sheetsCache.length) { 
+        activeSheetId = sheetsCache[0].id; 
+      }
+      renderWorkspace();
+    }, err => { 
+      console.error('Sheets listener error:', err); 
+      setSync('offline'); 
+    });
 }
 
 function attachItemsListener() {
   if(itemsUnsub) itemsUnsub();
-  if(!activeSheetId || !currentUser) { itemsCache=[]; render(); return; } // ЗАЩИТА
+  if(!activeSheetId || !currentUser) { itemsCache=[]; render(); return; }
   itemsUnsub = db.collection('sheets').doc(activeSheetId).collection('items').orderBy('createdAt','desc').onSnapshot(snap => {
     itemsCache = snap.docs.map(d => ({id:d.id,...d.data()}));
     setSync('online');
@@ -1183,7 +1203,7 @@ async function saveCalcWeight(m,v){if(!activeSheetId)return;calcData.weights[m]=
 async function saveCalcPayment(m,v){if(!activeSheetId)return;calcData.payments[m]=parseFloat(v)||0;setSync('syncing');await db.collection('sheets').doc(activeSheetId).update({'calc.payments':calcData.payments});}
 
 async function addItem() {
-  if(!currentUser) { showToast('Авторизируйтесь','error'); return; } // ЗАЩИТА
+  if(!currentUser) { showToast('Авторизируйтесь','error'); return; }
   if (userSubscriptionExpired) { showExpiredNotice('добавлять товары'); return; }
   const s=getCurrentSheet();if(!s)return;
   const nm=document.getElementById('addMember').value,pr=document.getElementById('addParams').value.trim();
@@ -1728,6 +1748,8 @@ async function deleteAdminChat(userId) {
   showToast('Диалог удалён','success');
 }
 
+// ===== ИНИЦИАЛИЗАЦИЯ =====
+// Слушатель листов запускается ВНУТРИ showApp(), а не здесь!
 </script>
 </body>
 </html>
