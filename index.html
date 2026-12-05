@@ -753,6 +753,8 @@ function showApp() {
   updateSupportSLA();
   updateFeedbackAccess();
   
+  attachSheetsListener();
+  
   showSection('workspace');
 }
 
@@ -1726,8 +1728,6 @@ async function deleteAdminChat(userId) {
   showToast('Диалог удалён','success');
 }
 
-// ===== ИНИЦИАЛИЗАЦИЯ =====
-attachSheetsListener();
 </script>
 </body>
 </html>
