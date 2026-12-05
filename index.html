@@ -950,23 +950,28 @@ function setSync(state) {
 function attachSheetsListener() {
   if(!currentUser) return;
   
-  // Отключаем старый слушатель если был
   if(sheetsListenerUnsub) {
     sheetsListenerUnsub();
     sheetsListenerUnsub = null;
   }
   
+  console.log('🔍 Загружаем листы для userId:', currentUser.uid);
+  
   sheetsListenerUnsub = db.collection('sheets')
     .where('userId','==',currentUser.uid)
-    .orderBy('createdAt')
     .onSnapshot(snap => {
+      console.log('📦 Получено листов из Firebase:', snap.docs.length);
       sheetsCache = snap.docs.map(d => ({id:d.id,...d.data()}));
+      // Сортируем по дате создания (вместо orderBy в запросе)
+      sheetsCache.sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
+      
       if(!activeSheetId && sheetsCache.length) { 
         activeSheetId = sheetsCache[0].id; 
+        console.log('✅ Активный лист установлен:', activeSheetId);
       }
       renderWorkspace();
     }, err => { 
-      console.error('Sheets listener error:', err); 
+      console.error('❌ Ошибка загрузки листов:', err); 
       setSync('offline'); 
     });
 }
