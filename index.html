@@ -686,7 +686,7 @@ function initPhotoUpload() {
         }
     });
 
-    // Поддержка Ctrl+V для вставки скриншотов (работает БЕЗ клика, мгновенно при наведении)
+   // Поддержка Ctrl+V для вставки скриншотов (работает БЕЗ клика, мгновенно при наведении)
     document.addEventListener('paste', (e) => {
         if (!editingPhotoId) return;
         const items = (e.clipboardData || e.originalEvent.clipboardData).items;
@@ -717,7 +717,7 @@ function renderTable(){
   if(!list.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:20px;color:#9ca3af">Нет товаров</td></tr>';return}
   tbody.innerHTML=list.map(it=>{const rb=(it.price*sheet.rate).toFixed(2),rt=(rb*(1+it.comm/100)).toFixed(2);
   const ph=it.photoBase64?'<img src="'+it.photoBase64+'" class="photo-thumb" onclick="editPhoto(\''+it.id+'\')">':'<div class="photo-upload-btn" onclick="editPhoto(\''+it.id+'\')">+</div>';
-  let th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">✏️ Ввести</div>';if(it.track){const c=cleanStr(it.track);th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">'+c.slice(0,-4)+'<span class="track-highlight">'+c.slice(-4)+'</span></div>'}const sc=a=>a?'active':'';return '<tr id="row-'+it.id+'"><td class="photo-cell">'+ph+'</td><td><b>'+it.name+'</b></td><td>'+(it.params||'—')+'</td><td>'+it.price.toFixed(2)+' ¥</td><td>'+rb+' ₽</td><td><b>'+rt+' ₽</b> ('+it.comm+'%)</td><td>'+th+'</td><td><div class="status-group"><div class="st-btn '+sc(it.stOrdered)+'" onclick="toggleStatus(\''+it.id+'\',\'stOrdered\')">Заказано</div><div class="st-btn '+sc(it.stWarehouse)+'" onclick="toggleStatus(\''+it.id+'\',\'stWarehouse\')">Склад</div><div class="st-btn '+sc(it.stHome)+'" onclick="toggleStatus(\''+it.id+'\',\'stHome\')">Дом</div></div></td><td><button class="delete-btn" onclick="deleteItem(\''+it.id+'\')">🗑️</button></td></tr>'}).join('');
+  let th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">✏️ Ввести</div>';if(it.track){const c=cleanStr(it.track);th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">'+c.slice(0,-4)+'<span class="track-highlight">'+c.slice(-4)+'</span></div>'}const sc=a=>a?'active':'';return '<tr id="row-'+it.id+'"><td class="photo-cell">'+ph+'</td><td><b>'+it.name+'</b></td><td class="no-select">'+(it.params||'—')+'</td><td class="no-select">'+it.price.toFixed(2)+' ¥</td><td class="no-select">'+rb+' ₽</td><td class="no-select"><b>'+rt+' ₽</b> ('+it.comm+'%)</td><td>'+th+'</td><td><div class="status-group no-select"><div class="st-btn '+sc(it.stOrdered)+'" onclick="toggleStatus(\''+it.id+'\',\'stOrdered\')">Заказано</div><div class="st-btn '+sc(it.stWarehouse)+'" onclick="toggleStatus(\''+it.id+'\',\'stWarehouse\')">Склад</div><div class="st-btn '+sc(it.stHome)+'" onclick="toggleStatus(\''+it.id+'\',\'stHome\')">Дом</div></div></td><td><button class="delete-btn" onclick="deleteItem(\''+it.id+'\')">🗑️</button></td></tr>'}).join('');
 }
 
 function editPhoto(id) {
@@ -736,7 +736,7 @@ function renderCalc(){
   const tb=document.getElementById('calcTableBody'),tf=document.getElementById('calcTableFoot');
   if(members.length===0){tb.innerHTML='<tr><td colspan="10" style="text-align:center;color:#9ca3af;padding:20px">Добавьте участников</td></tr>';tf.innerHTML='';document.getElementById('calcFinalWeight').textContent='0';return}
   let sw=0,sp=0,sf=0,s5=0,s55=0,spd=0,sd=0,sd5=0,sd55=0;
-  tb.innerHTML=members.map(m=>{const w=parseFloat(wts[m])||0,p=parseFloat(pmts[m])||0;const pw2=scw>0?(w/scw)*pw:0,tw2=w+pw2,f=tw2*pk,p5=tw2*500,p55=tw2*550,d=f-p,d5=p5-p,d55=p55-p;sw+=w;sp+=pw2;sf+=f;s5+=p5;s55+=p55;spd+=p;sd+=d;sd5+=d5;sd55+=d55;return '<tr><td><b>'+m+'</b></td><td><input type="number" step="0.01" value="'+(w||'')+'" oninput="saveCalcWeight(\''+m+'\',this.value)"></td><td class="auto-cell">'+pw2.toFixed(3)+'</td><td class="auto-cell">'+f.toFixed(2)+' ₽</td><td class="auto-cell">'+p5.toFixed(2)+' ₽</td><td class="auto-cell">'+p55.toFixed(2)+' ₽</td><td><input type="number" step="0.01" value="'+(p||'')+'" oninput="saveCalcPayment(\''+m+'\',this.value)"></td><td>'+d.toFixed(2)+' ₽</td><td>'+d5.toFixed(2)+' ₽</td><td>'+d55.toFixed(2)+' ₽</td></tr>'}).join('');
+  tb.innerHTML=members.map(m=>{const w=parseFloat(wts[m])||0,p=parseFloat(pmts[m])||0;const pw2=scw>0?(w/scw)*pw:0,tw2=w+pw2,f=tw2*pk,p5=tw2*500,p55=tw2*550,d=f-p,d5=p5-p,d55=p55-p;sw+=w;sp+=pw2;sf+=f;s5+=p5;s55+=p55;spd+=p;sd+=d;sd5+=d5;sd55+=d55;return '<tr><td><b>'+m+'</b></td><td><input type="number" step="0.01" value="'+(w||'')+'" oninput="saveCalcWeight(\''+m+'\',this.value)"></td><td class="auto-cell no-select">'+pw2.toFixed(3)+'</td><td class="auto-cell no-select">'+f.toFixed(2)+' ₽</td><td class="auto-cell no-select">'+p5.toFixed(2)+' ₽</td><td class="auto-cell no-select">'+p55.toFixed(2)+' ₽</td><td><input type="number" step="0.01" value="'+(p||'')+'" oninput="saveCalcPayment(\''+m+'\',this.value)"></td><td class="no-select">'+d.toFixed(2)+' ₽</td><td class="no-select">'+d5.toFixed(2)+' ₽</td><td class="no-select">'+d55.toFixed(2)+' ₽</td></tr>'}).join('');
   tf.innerHTML='<tr class="total-row"><td><b>ИТОГО</b></td><td><b>'+sw.toFixed(3)+'</b></td><td><b>'+sp.toFixed(3)+'</b></td><td><b>'+sf.toFixed(2)+' ₽</b></td><td><b>'+s5.toFixed(2)+' ₽</b></td><td><b>'+s55.toFixed(2)+' ₽</b></td><td><b>'+spd.toFixed(2)+' ₽</b></td><td><b>'+sd.toFixed(2)+' ₽</b></td><td><b>'+sd5.toFixed(2)+' ₽</b></td><td><b>'+sd55.toFixed(2)+' ₽</b></td></tr>';
   document.getElementById('calcFinalWeight').textContent=tw.toFixed(2);
 }
@@ -764,6 +764,7 @@ async function toggleStatus(id,f){const s=getCurrentSheet();if(!s)return;const i
 function openSettings(){const s=getCurrentSheet();if(!s)return;document.getElementById('setRate').value=s.rate;document.getElementById('setComm').value=s.comm;document.getElementById('setMembers').value=s.members.join(', ');document.getElementById('settingsModal').classList.add('active')}
 async function saveSettings(){const s=getCurrentSheet();if(!s)return;setSync('syncing');await db.collection('sheets').doc(s.id).update({rate:parseFloat(document.getElementById('setRate').value),comm:parseFloat(document.getElementById('setComm').value),members:document.getElementById('setMembers').value.split(',').map(x=>x.trim()).filter(Boolean)});closeModal('settingsModal')}
 function resetFilters(){activeNameFilter='';document.getElementById('scannerInput').value='';document.getElementById('filterStatus').value='all';renderTable()}
+
 
 // ===== ПЛАНЫ =====
 function updatePlanDisplay(){
