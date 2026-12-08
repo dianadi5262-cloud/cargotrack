@@ -15,7 +15,7 @@
 body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fa;color:#222;font-size:14px;min-height:100vh;display:flex;flex-direction:column}
 .landing-header{display:flex;justify-content:space-between;align-items:center;padding:16px 32px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:50}
 .landing-logo{font-size:20px;font-weight:700;color:#1f2937;cursor:pointer}
-.btn-login{background:#3b82f6;color:#fff;border:none;padding:10px 24px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500}
+.btn-login{background:#3b82f6;color:#fff;border:none;padding:10px 24px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
 .btn-login:hover{background:#2563eb}
 .landing-hero{text-align:center;padding:80px 20px 60px;background:linear-gradient(135deg,#eff6ff 0%,#f0f9ff 100%)}
 .landing-hero h1{font-size:36px;font-weight:700;color:#111;max-width:700px;margin:0 auto 16px;line-height:1.3}
@@ -108,7 +108,8 @@ table{width:100%;border-collapse:collapse;min-width:900px}
 th{text-align:left;padding:10px;background:#f9fafb;border-bottom:2px solid #e5e7eb;font-size:12px;text-transform:uppercase;color:#6b7280}
 td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 .photo-cell{width:50px;text-align:center}
-.photo-upload-btn{width:40px;height:40px;border:2px dashed #d1d5db;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9ca3af;cursor:pointer;font-size:20px;background:#f9fafb}
+.photo-upload-btn{width:40px;height:40px;border:2px dashed #d1d5db;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9ca3af;cursor:pointer;font-size:20px;background:#f9fafb;transition:0.2s}
+.photo-upload-btn:hover,.photo-upload-btn.has-file{border-color:#3b82f6;color:#3b82f6;background:#eff6ff}
 .photo-thumb{width:40px;height:40px;object-fit:cover;border-radius:6px;cursor:pointer}
 .track-cell{cursor:pointer;color:#3b82f6;font-weight:500}
 .track-highlight{background:#dbeafe;color:#1e40af;padding:2px 4px;border-radius:4px;font-weight:700}
@@ -258,7 +259,7 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 <body>
 
 <div id="landingPage">
-  <div class="landing-header"><div class="landing-logo">📦 CargoTrack</div><button class="btn-login" onclick="openAuthModal()">👤 Войти</button></div>
+  <div class="landing-header"><div class="landing-logo" onclick="handleLogoClick()">📦 CargoTrack</div><button class="btn-login" id="headerLoginBtn" onclick="openAuthModal()">👤 Войти / Зарегистрироваться</button></div>
   <div class="landing-hero"><h1>Полный контроль заказов из Китая для тебя и твоих клиентов</h1><p>Автоматический расчет комиссии, фотоотчеты со склада и при распаковке, прозрачные статусы для покупателей.</p></div>
   <div class="landing-section"><h2>Почему байеры выбирают CargoTrack</h2><div class="feature-grid">
     <div class="feature-card"><div class="icon">📸</div><h3>Фотоотчёты в один клик</h3><p>Загружай фото товаров прямо в карточку.</p></div>
@@ -298,7 +299,7 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 </div>
 
 <div class="app-layout" id="appLayout">
-  <nav class="sidebar" id="sidebar"><div class="sidebar-header" onclick="showLanding()">📦 CargoTrack</div><ul class="sidebar-nav" id="sidebarNav"></ul></nav>
+  <nav class="sidebar" id="sidebar"><div class="sidebar-header" onclick="handleLogoClick()">📦 CargoTrack</div><ul class="sidebar-nav" id="sidebarNav"></ul></nav>
   <div class="main-content">
     <div class="top-header"><div style="display:flex;align-items:center;gap:12px"><button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button><h1 id="pageTitle">Рабочая среда</h1></div><div id="syncIndicator" class="sync-indicator">⏳ Подключение...</div></div>
 
@@ -376,6 +377,9 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 <div class="modal-bg" id="trackModal"><div class="modal"><h3>Ввести трек-номер</h3><div class="field"><label>Трек-номер</label><input id="trackInput" placeholder="Например: LP001234567CN"></div><div class="modal-actions"><button class="ghost" onclick="closeModal('trackModal')">Отмена</button><button onclick="saveTrack()">Сохранить</button></div></div></div>
 <div class="modal-bg" id="reportModal"><div class="modal" style="max-width:700px;max-height:90vh;overflow-y:auto"><div id="printArea"></div><div class="modal-actions"><button class="ghost" onclick="closeModal('reportModal')">Закрыть</button><button onclick="downloadPDF()">📥 Скачать PDF</button></div></div></div>
 
+<!-- СКРЫТЫЙ INPUT ДЛЯ ЗАГРУЗКИ ФОТО -->
+<input type="file" id="photoFileInput" accept="image/*" style="display:none">
+
 <script>
 const firebaseConfig={apiKey:"AIzaSyDxzooKJyfUdpIW3TrKWD2IBbLXlKSo-tU",authDomain:"cargotrack-6d859.firebaseapp.com",projectId:"cargotrack-6d859",storageBucket:"cargotrack-6d859.firebasestorage.app",messagingSenderId:"45274676696",appId:"1:45274676696:web:4e6113344fe6f1774b46ad",measurementId:"G-4F4PWPVP2J"};
 firebase.initializeApp(firebaseConfig);
@@ -386,7 +390,7 @@ const PLAN_LIMITS={start:50,optimal:250,scale:1000};
 
 let currentUser=null,userData=null,activeSheetId=null,sheetsCache=[],itemsCache=[],itemsUnsub=null;
 let calcData={msk:0,kazan:0,totalWeight:0,weights:{},payments:{}};
-let editingTrackId=null,activeNameFilter='';
+let editingTrackId=null,activeNameFilter='',editingPhotoId=null;
 let allUsers=[],allTickets=[],allChats={},allPayments=[];
 let currentChatUserId=null,userName='',userEmail='',userPlan=null,userHasSubscription=false,userIsAuthorized=false,userSubscriptionExpired=false,userPlanExpiryDate=null;
 const scannerState={};let sheetsListenerUnsub=null;
@@ -409,17 +413,54 @@ function applyUserData(){
   userName=userData.name||'Пользователь';userEmail=userData.email||'';userPlan=userData.plan||null;
   userHasSubscription=!!userData.plan;userIsAuthorized=true;userPlanExpiryDate=userData.planExpiry||null;
   userSubscriptionExpired=userPlanExpiryDate?(Date.now()>userPlanExpiryDate):false;
+  updateHeaderButton();
 }
 
-function showLanding(){document.getElementById('landingPage').style.display='block';document.getElementById('appLayout').classList.remove('active');document.getElementById('sidebar').style.display='none';document.getElementById('chatWidget').style.display='block'}
+function showLanding(){
+  document.getElementById('landingPage').style.display='block';
+  document.getElementById('appLayout').classList.remove('active');
+  document.getElementById('sidebar').style.display='none';
+  document.getElementById('chatWidget').style.display='block';
+  updateHeaderButton();
+}
+
 function showApp(){
   if(!currentUser||!userData)return;
-  document.getElementById('landingPage').style.display='none';document.getElementById('appLayout').classList.add('active');document.getElementById('sidebar').style.display='flex';document.getElementById('chatWidget').style.display='none';
-  document.getElementById('profileName').value=userName;document.getElementById('profileEmail').value=userEmail;
+  document.getElementById('landingPage').style.display='none';
+  document.getElementById('appLayout').classList.add('active');
+  document.getElementById('sidebar').style.display='flex';
+  document.getElementById('chatWidget').style.display='none';
+  
+  document.getElementById('profileName').value=userName;
+  document.getElementById('profileEmail').value=userEmail;
   document.getElementById('profileId').value='#CT-'+currentUser.uid.slice(0,8).toUpperCase();
-  document.getElementById('feedbackName').value=userName;document.getElementById('feedbackEmail').value=FEEDBACK_EMAIL;
+  document.getElementById('feedbackName').value=userName;
+  document.getElementById('feedbackEmail').value=FEEDBACK_EMAIL;
+  
   updateProfileDisplay();buildSidebar();updateHeaderTitle();updatePlanDisplay();updateSubscriptionsDisplay();updateSupportSLA();updateFeedbackAccess();
   activeSheetId=null;attachSheetsListener();showSection('workspace');
+  updateHeaderButton();
+}
+
+function updateHeaderButton(){
+  const btn=document.getElementById('headerLoginBtn');
+  if(currentUser&&userData){
+    btn.textContent='👤 '+userName;
+    btn.onclick=()=>showSection('profile');
+  }else{
+    btn.innerHTML='👤 Войти / Зарегистрироваться';
+    btn.onclick=openAuthModal;
+  }
+}
+
+function handleLogoClick(){
+  if(currentUser&&userData){
+    // Если авторизован - переходим в профиль
+    showSection('profile');
+  }else{
+    // Если гость - остаемся на лендинге
+    showLanding();
+  }
 }
 
 function openAuthModal(){document.getElementById('guestAuthModal').classList.add('active')}
@@ -481,7 +522,7 @@ function updateProfileDisplay(){
   else{badge.textContent='—';badge.className='plan-badge none';badge.style.background='';expiry.textContent='—';limit.textContent='—';goToBtn.style.display='block';goToBtn.textContent='📋 Оформить подписку';goToBtn.onclick=()=>showSection('subscriptions')}
 }
 
-function saveProfileName(){if(!currentUser)return;const n=document.getElementById('profileName').value.trim();if(!n)return showToast('Введите имя','error');db.collection('users').doc(currentUser.uid).update({name:n});userData.name=n;userName=n;updateHeaderTitle();document.getElementById('userNameDisplay').textContent=userName;showToast('Имя сохранено','success')}
+function saveProfileName(){if(!currentUser)return;const n=document.getElementById('profileName').value.trim();if(!n)return showToast('Введите имя','error');db.collection('users').doc(currentUser.uid).update({name:n});userData.name=n;userName=n;updateHeaderTitle();document.getElementById('userNameDisplay').textContent=userName;updateHeaderButton();showToast('Имя сохранено','success')}
 
 // ===== РАБОЧАЯ СРЕДА =====
 function setSync(state){const el=document.getElementById('syncIndicator');if(state==='online'){el.textContent='🟢 Синхронизировано';el.className='sync-indicator online'}if(state==='syncing'){el.textContent='🟡 Сохранение...';el.className='sync-indicator syncing'}if(state==='offline'){el.textContent='🔴 Офлайн';el.className='sync-indicator offline'}}
@@ -490,9 +531,18 @@ function attachSheetsListener(){
   if(!currentUser)return;
   if(sheetsListenerUnsub){sheetsListenerUnsub();sheetsListenerUnsub=null}
   sheetsListenerUnsub=db.collection('sheets').where('userId','==',currentUser.uid).onSnapshot(snap=>{
+    // Полностью заменяем кэш данными из базы, чтобы избежать дублей
     sheetsCache=snap.docs.map(d=>({id:d.id,...d.data()}));
     sheetsCache.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-    if(!activeSheetId&&sheetsCache.length)activeSheetId=sheetsCache[0].id;
+    
+    // Если есть листы и активный не выбран или удален - выбираем первый
+    if(sheetsCache.length > 0) {
+        if (!activeSheetId || !sheetsCache.find(s => s.id === activeSheetId)) {
+            activeSheetId = sheetsCache[0].id;
+        }
+    } else {
+        activeSheetId = null;
+    }
     renderWorkspace();
   },err=>{console.error('Sheets error:',err);setSync('offline')});
 }
@@ -512,8 +562,21 @@ function renderWorkspace(){
   const expiredBanner=document.getElementById('expiredBanner'),expiredText=document.getElementById('expiredBannerText');
   if(userSubscriptionExpired&&userPlanExpiryDate){expiredText.textContent='Подписка действовала до '+new Date(userPlanExpiryDate).toLocaleDateString('ru-RU')+'. Режим только для просмотра.';expiredBanner.style.display='block'}else{expiredBanner.style.display='none'}
   if(!userHasSubscription&&!(userData&&userData.email===ADMIN_EMAIL)){document.getElementById('blockedWorkspace').style.display='block';document.getElementById('emptyWorkspace').style.display='none';document.getElementById('workspaceContent').style.display='none';setSync('online');return}
-  if(sheetsCache.length===0){document.getElementById('blockedWorkspace').style.display='none';document.getElementById('emptyWorkspace').style.display='block';document.getElementById('workspaceContent').style.display='none';setSync('online')}
-  else{document.getElementById('blockedWorkspace').style.display='none';document.getElementById('emptyWorkspace').style.display='none';document.getElementById('workspaceContent').style.display='block';if(!activeSheetId)activeSheetId=sheetsCache[0].id;attachItemsListener();render();updateWorkspaceButtons()}
+  
+  // Показываем пустой экран только если НЕТ листов
+  if(sheetsCache.length===0){
+    document.getElementById('blockedWorkspace').style.display='none';
+    document.getElementById('emptyWorkspace').style.display='block';
+    document.getElementById('workspaceContent').style.display='none';
+    setSync('online');
+  } else {
+    document.getElementById('blockedWorkspace').style.display='none';
+    document.getElementById('emptyWorkspace').style.display='none';
+    document.getElementById('workspaceContent').style.display='block';
+    attachItemsListener();
+    render();
+    updateWorkspaceButtons();
+  }
 }
 
 function updateWorkspaceButtons(){
@@ -534,7 +597,10 @@ async function createNewSheet(){
   setSync('syncing');closeModal('newSheetModal');
   try{
     const ref=await db.collection('sheets').add({userId:currentUser.uid,name,rate,comm,members,createdAt:Date.now()});
-    activeSheetId=ref.id;sheetsCache.push({id:ref.id,userId:currentUser.uid,name,rate,comm,members,createdAt:Date.now()});renderWorkspace();
+    // Не пушим вручную, ждем onSnapshot, чтобы избежать дублей
+    activeSheetId=ref.id; 
+    // Принудительно перерисуем сразу для мгновенного отклика
+    renderWorkspace();
   }catch(e){console.error(e);alert('Ошибка: '+e.message)}
 }
 
@@ -542,7 +608,14 @@ function switchSheet(id){activeSheetId=id;attachItemsListener();render()}
 async function renameCurrentSheet(){const s=getCurrentSheet();if(!s)return;const n=prompt('Новое название:',s.name);if(n&&n.trim()){setSync('syncing');await db.collection('sheets').doc(s.id).update({name:n.trim()})}}
 async function duplicateSheet(){const s=getCurrentSheet();if(!s)return;if(!confirm('Копия листа (без товаров)?'))return;setSync('syncing');await db.collection('sheets').add({userId:currentUser.uid,name:s.name+' (копия)',rate:s.rate,comm:s.comm,members:s.members,createdAt:Date.now()})}
 async function deleteCurrentSheet(){
-  if(sheetsCache.length<=1)return alert('Нельзя удалить последний');const s=getCurrentSheet();if(!s)return;if(!confirm('Удалить "'+s.name+'"?'))return;
+  if(sheetsCache.length<=1){
+      // Если это последний лист, удаляем его и показываем пустой экран
+      const s=getCurrentSheet();if(!s)return;if(!confirm('Удалить "'+s.name+'"?'))return;
+      setSync('syncing');const snap=await db.collection('sheets').doc(s.id).collection('items').get();const batch=db.batch();snap.forEach(d=>batch.delete(d.ref));batch.delete(db.collection('sheets').doc(s.id));await batch.commit();
+      closeModal('settingsModal');activeSheetId=null;renderWorkspace();
+      return;
+  }
+  const s=getCurrentSheet();if(!s)return;if(!confirm('Удалить "'+s.name+'"?'))return;
   setSync('syncing');const snap=await db.collection('sheets').doc(s.id).collection('items').get();const batch=db.batch();snap.forEach(d=>batch.delete(d.ref));batch.delete(db.collection('sheets').doc(s.id));await batch.commit();
   closeModal('settingsModal');activeSheetId=sheetsCache.find(x=>x.id!==s.id)?.id;attachItemsListener();
 }
@@ -571,12 +644,84 @@ function enableDragAndDrop(){
 }
 function getDragAfterElement(container,x){const els=[...container.querySelectorAll('.sheet-tab:not(.dragging)')];return els.reduce((closest,child)=>{const box=child.getBoundingClientRect(),offset=x-box.left-box.width/2;if(offset<0&&offset>closest.offset)return{offset,element:child};else return closest},{offset:Number.NEGATIVE_INFINITY}).element}
 
+// ===== ЗАГРУЗКА ФОТО (ИСПРАВЛЕННАЯ) =====
+function initPhotoUpload() {
+    const fileInput = document.getElementById('photoFileInput');
+    
+    // Обработка выбора файла
+    fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file || !editingPhotoId) return;
+        
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+            const base64 = evt.target.result;
+            const s = getCurrentSheet();
+            if (!s) return;
+            
+            setSync('syncing');
+            await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
+            
+            // Обновляем локально
+            const item = itemsCache.find(i => i.id === editingPhotoId);
+            if (item) item.photoBase64 = base64;
+            renderTable();
+        };
+        reader.readAsDataURL(file);
+        fileInput.value = ''; // сброс
+    });
+
+    // Глобальный делегат для кликов по кнопке фото
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.photo-upload-btn');
+        if (btn) {
+            const row = btn.closest('tr');
+            if (row) {
+                const id = row.id.replace('row-', '');
+                editingPhotoId = id;
+                fileInput.click();
+            }
+        }
+    });
+
+    // Поддержка Ctrl+V для вставки скриншотов
+    document.addEventListener('paste', (e) => {
+        if (!editingPhotoId) return;
+        const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image') !== -1) {
+                const blob = items[i].getAsFile();
+                const reader = new FileReader();
+                reader.onload = async (evt) => {
+                    const base64 = evt.target.result;
+                    const s = getCurrentSheet();
+                    if (!s) return;
+                    setSync('syncing');
+                    await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
+                    const item = itemsCache.find(it => it.id === editingPhotoId);
+                    if (item) item.photoBase64 = base64;
+                    renderTable();
+                };
+                reader.readAsDataURL(blob);
+            }
+        }
+    });
+}
+
 function renderTable(){
   const sheet=getCurrentSheet();if(!sheet)return;const tbody=document.querySelector('#itemsTable tbody');const filter=document.getElementById('filterStatus').value;const search=activeNameFilter;
   let list=itemsCache.filter(it=>{const ct=cleanStr(it.track),l4=ct.slice(-4),nm=(it.name||'').toLowerCase();const ms=!search||nm.includes(search)||ct.includes(search)||l4.includes(search);let mf=true;if(filter==='ordered')mf=it.stOrdered;if(filter==='warehouse')mf=it.stWarehouse;if(filter==='home')mf=it.stHome;return ms&&mf});
   document.getElementById('itemCounter').textContent='Всего товаров: '+list.length;
   if(!list.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:20px;color:#9ca3af">Нет товаров</td></tr>';return}
-  tbody.innerHTML=list.map(it=>{const rb=(it.price*sheet.rate).toFixed(2),rt=(rb*(1+it.comm/100)).toFixed(2);const ph=it.photoBase64?'<img src="'+it.photoBase64+'" class="photo-thumb">':'<div class="photo-upload-btn">+</div>';let th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">✏️ Ввести</div>';if(it.track){const c=cleanStr(it.track);th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">'+c.slice(0,-4)+'<span class="track-highlight">'+c.slice(-4)+'</span></div>'}const sc=a=>a?'active':'';return '<tr id="row-'+it.id+'"><td class="photo-cell">'+ph+'</td><td><b>'+it.name+'</b></td><td>'+(it.params||'—')+'</td><td>'+it.price.toFixed(2)+' ¥</td><td>'+rb+' ₽</td><td><b>'+rt+' ₽</b> ('+it.comm+'%)</td><td>'+th+'</td><td><div class="status-group"><div class="st-btn '+sc(it.stOrdered)+'" onclick="toggleStatus(\''+it.id+'\',\'stOrdered\')">Заказано</div><div class="st-btn '+sc(it.stWarehouse)+'" onclick="toggleStatus(\''+it.id+'\',\'stWarehouse\')">Склад</div><div class="st-btn '+sc(it.stHome)+'" onclick="toggleStatus(\''+it.id+'\',\'stHome\')">Дом</div></div></td><td><button class="delete-btn" onclick="deleteItem(\''+it.id+'\')">🗑️</button></td></tr>'}).join('');
+  tbody.innerHTML=list.map(it=>{const rb=(it.price*sheet.rate).toFixed(2),rt=(rb*(1+it.comm/100)).toFixed(2);
+  // Исправленная кнопка фото
+  const ph=it.photoBase64?'<img src="'+it.photoBase64+'" class="photo-thumb" onclick="editPhoto(\''+it.id+'\')">':'<div class="photo-upload-btn" onclick="editPhoto(\''+it.id+'\')">+</div>';
+  let th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">✏️ Ввести</div>';if(it.track){const c=cleanStr(it.track);th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">'+c.slice(0,-4)+'<span class="track-highlight">'+c.slice(-4)+'</span></div>'}const sc=a=>a?'active':'';return '<tr id="row-'+it.id+'"><td class="photo-cell">'+ph+'</td><td><b>'+it.name+'</b></td><td>'+(it.params||'—')+'</td><td>'+it.price.toFixed(2)+' ¥</td><td>'+rb+' ₽</td><td><b>'+rt+' ₽</b> ('+it.comm+'%)</td><td>'+th+'</td><td><div class="status-group"><div class="st-btn '+sc(it.stOrdered)+'" onclick="toggleStatus(\''+it.id+'\',\'stOrdered\')">Заказано</div><div class="st-btn '+sc(it.stWarehouse)+'" onclick="toggleStatus(\''+it.id+'\',\'stWarehouse\')">Склад</div><div class="st-btn '+sc(it.stHome)+'" onclick="toggleStatus(\''+it.id+'\',\'stHome\')">Дом</div></div></td><td><button class="delete-btn" onclick="deleteItem(\''+it.id+'\')">🗑️</button></td></tr>'}).join('');
+}
+
+function editPhoto(id) {
+    editingPhotoId = id;
+    document.getElementById('photoFileInput').click();
 }
 
 function renderTotals(){const s=getCurrentSheet();if(!s)return;const m=document.getElementById('summaryMember').value;const l=m==='all'?itemsCache:itemsCache.filter(i=>i.name===m);const sy=l.reduce((a,i)=>a+i.price,0),sr=sy*s.rate,st=l.reduce((a,i)=>a+(i.price*s.rate)*(1+i.comm/100),0);document.getElementById('totalsBlock').innerHTML='<div class="t-box"><span>Сумма ¥</span><b>'+sy.toFixed(2)+' ¥</b></div><div class="t-box"><span>В рублях</span><b>'+sr.toFixed(2)+' ₽</b></div><div class="t-box"><span>Итого с комиссией</span><b>'+st.toFixed(2)+' ₽</b></div><div class="t-box"><span>Выгода</span><b style="color:#059669">'+(st-sr).toFixed(2)+' ₽</b></div>'}
@@ -708,6 +853,9 @@ async function renderAdminChats(){const list=document.getElementById('chatDialog
 async function openAdminChat(userId){currentChatUserId=userId;const user=allUsers.find(u=>u.id===userId);const msgs=(allChats[userId]||[]).sort((a,b)=>a.createdAt-b.createdAt);const isUrgent=user?.plan==='scale';document.getElementById('chatWindowArea').innerHTML='<div class="chat-window" style="'+(isUrgent?'border:2px solid #ef4444;':'')+'"><div style="padding:12px;background:'+(isUrgent?'#fef2f2':'#f9fafb')+';border-radius:8px;margin-bottom:12px"><b>'+(user?.name||'Пользователь')+'</b> • '+(user?.email||'')+(isUrgent?' <span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;margin-left:8px">⚡ СРОЧНО — 6 часов</span>':'')+'<br><span style="font-size:12px;color:#6b7280">Тариф: '+(PLAN_NAMES[user?.plan]||user?.plan)+' • #CT-'+userId.slice(0,8).toUpperCase()+'</span></div><div class="chat-messages" id="adminChatMessages">'+msgs.map(m=>'<div class="chat-msg '+m.sender+'"><div class="bubble">'+m.text+'</div><div class="time">'+new Date(m.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</div></div>').join('')+'</div><div class="chat-input-row"><input type="text" id="adminChatInput" placeholder="Ответить..." onkeydown="if(event.key===\'Enter\')sendAdminMessage()"><button onclick="sendAdminMessage()">Отправить</button></div></div>';renderAdminChats();const el=document.getElementById('adminChatMessages');if(el)el.scrollTop=el.scrollHeight}
 async function sendAdminMessage(){const input=document.getElementById('adminChatInput');const text=input?.value?.trim();if(!text||!currentChatUserId)return;await db.collection('chats').add({userId:currentChatUserId,sender:'admin',text,createdAt:Date.now()});input.value='';allChats[currentChatUserId]=allChats[currentChatUserId]||[];allChats[currentChatUserId].push({userId:currentChatUserId,sender:'admin',text,createdAt:Date.now()});openAdminChat(currentChatUserId)}
 async function deleteAdminChat(userId){if(!confirm('Удалить весь диалог?'))return;const msgs=allChats[userId]||[];const batch=db.batch();msgs.forEach(m=>{if(m.id)batch.delete(db.collection('chats').doc(m.id))});await batch.commit();delete allChats[userId];currentChatUserId=null;document.getElementById('chatWindowArea').innerHTML='<div style="text-align:center;padding:40px;color:#6b7280"><div style="font-size:40px">💬</div><div>Выберите диалог слева</div></div>';renderAdminChats();showToast('Диалог удалён','success')}
+
+// ===== ИНИЦИАЛИЗАЦИЯ =====
+initPhotoUpload();
 </script>
 </body>
 </html>
