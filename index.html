@@ -108,6 +108,7 @@ table{width:100%;border-collapse:collapse;min-width:900px}
 th{text-align:left;padding:10px;background:#f9fafb;border-bottom:2px solid #e5e7eb;font-size:12px;text-transform:uppercase;color:#6b7280}
 td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 .photo-cell{width:50px;text-align:center}
+/* Исправленные стили для кнопки фото */
 .photo-upload-btn{width:40px;height:40px;border:2px dashed #d1d5db;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9ca3af;cursor:pointer;font-size:20px;background:#f9fafb;transition:0.2s}
 .photo-upload-btn:hover,.photo-upload-btn.has-file{border-color:#3b82f6;color:#3b82f6;background:#eff6ff}
 .photo-thumb{width:40px;height:40px;object-fit:cover;border-radius:6px;cursor:pointer}
@@ -318,7 +319,8 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
       <div id="workspaceContent" style="display:none">
         <div class="user-info-bar"><div><div class="name" id="userNameDisplay">Пользователь</div><div style="font-size:13px;color:#6b7280" id="userItemsCount">0 товаров за этот месяц</div></div><div style="display:flex;gap:12px;align-items:center"><div class="item-limit-counter" id="itemLimitCounter">Осталось: ∞</div><div class="plan-badge" id="planBadgeDisplay">—</div></div></div>
         <div class="sheets-panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">📋 Совместные покупки Китай</h2><button id="newSheetBtn" onclick="openNewSheetModal()">+ Новый лист</button></div><div class="sheet-tabs" id="sheetTabs"></div></div>
-        <div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><div><b id="sheetTitleDisplay" style="font-size:16px"></b><span style="margin-left:10px;color:#6b7280">Курс: <span id="dispRate"></span> | Комиссия: <span id="dispComm"></span>%</span></div><div class="row"><button class="ghost" onclick="openSettings()">⚙ Настройки</button></div></div></div>
+        <!-- Исправлено: добавил user-select: none и pointer-events: none -->
+        <div class="card" style="padding:12px;user-select:none;pointer-events:none"><div class="row" style="justify-content:space-between"><div><b id="sheetTitleDisplay" style="font-size:16px"></b><span style="margin-left:10px;color:#6b7280">Курс: <span id="dispRate"></span> | Комиссия: <span id="dispComm"></span>%</span></div><div class="row"><button class="ghost" style="pointer-events:auto" onclick="openSettings()">⚙ Настройки</button></div></div></div>
         <div class="card" style="background:#f0f9ff;border-color:#bae6fd"><h2 style="color:#0369a1;margin-bottom:8px">🔫 Сканер / поиск</h2><input id="scannerInput" placeholder="Введите трек, последние 4 цифры или имя... (Enter = действие)" autocomplete="off"><div style="font-size:11px;color:#0369a1;margin-top:6px">💡 4 цифры → конец трека | Длинный код → полный трек | Имя → по участнику</div></div>
         <div class="card"><h2>Добавить товар</h2><div class="row"><select id="addMember" style="min-width:120px"></select><input id="addParams" placeholder="Параметры (размер, цвет)" style="flex:2"><input id="addPrice" type="number" step="0.01" placeholder="Цена ¥" style="width:100px"><div class="field" style="width:80px"><label>% ком.</label><input id="addComm" type="number" value="15"></div><button id="addItemBtn" onclick="addItem()">Добавить</button></div></div>
         <div class="card" style="padding:12px"><div class="row"><select id="filterStatus"><option value="all">Все статусы</option><option value="ordered">Заказано</option><option value="warehouse">Склад</option><option value="home">Дом</option></select><button class="ghost" onclick="resetFilters()" style="margin-left:auto">Сбросить всё</button></div></div>
@@ -455,10 +457,8 @@ function updateHeaderButton(){
 
 function handleLogoClick(){
   if(currentUser&&userData){
-    // Если авторизован - переходим в профиль
     showSection('profile');
   }else{
-    // Если гость - остаемся на лендинге
     showLanding();
   }
 }
@@ -531,11 +531,8 @@ function attachSheetsListener(){
   if(!currentUser)return;
   if(sheetsListenerUnsub){sheetsListenerUnsub();sheetsListenerUnsub=null}
   sheetsListenerUnsub=db.collection('sheets').where('userId','==',currentUser.uid).onSnapshot(snap=>{
-    // Полностью заменяем кэш данными из базы, чтобы избежать дублей
     sheetsCache=snap.docs.map(d=>({id:d.id,...d.data()}));
     sheetsCache.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-    
-    // Если есть листы и активный не выбран или удален - выбираем первый
     if(sheetsCache.length > 0) {
         if (!activeSheetId || !sheetsCache.find(s => s.id === activeSheetId)) {
             activeSheetId = sheetsCache[0].id;
@@ -563,7 +560,6 @@ function renderWorkspace(){
   if(userSubscriptionExpired&&userPlanExpiryDate){expiredText.textContent='Подписка действовала до '+new Date(userPlanExpiryDate).toLocaleDateString('ru-RU')+'. Режим только для просмотра.';expiredBanner.style.display='block'}else{expiredBanner.style.display='none'}
   if(!userHasSubscription&&!(userData&&userData.email===ADMIN_EMAIL)){document.getElementById('blockedWorkspace').style.display='block';document.getElementById('emptyWorkspace').style.display='none';document.getElementById('workspaceContent').style.display='none';setSync('online');return}
   
-  // Показываем пустой экран только если НЕТ листов
   if(sheetsCache.length===0){
     document.getElementById('blockedWorkspace').style.display='none';
     document.getElementById('emptyWorkspace').style.display='block';
@@ -597,9 +593,7 @@ async function createNewSheet(){
   setSync('syncing');closeModal('newSheetModal');
   try{
     const ref=await db.collection('sheets').add({userId:currentUser.uid,name,rate,comm,members,createdAt:Date.now()});
-    // Не пушим вручную, ждем onSnapshot, чтобы избежать дублей
     activeSheetId=ref.id; 
-    // Принудительно перерисуем сразу для мгновенного отклика
     renderWorkspace();
   }catch(e){console.error(e);alert('Ошибка: '+e.message)}
 }
@@ -609,7 +603,6 @@ async function renameCurrentSheet(){const s=getCurrentSheet();if(!s)return;const
 async function duplicateSheet(){const s=getCurrentSheet();if(!s)return;if(!confirm('Копия листа (без товаров)?'))return;setSync('syncing');await db.collection('sheets').add({userId:currentUser.uid,name:s.name+' (копия)',rate:s.rate,comm:s.comm,members:s.members,createdAt:Date.now()})}
 async function deleteCurrentSheet(){
   if(sheetsCache.length<=1){
-      // Если это последний лист, удаляем его и показываем пустой экран
       const s=getCurrentSheet();if(!s)return;if(!confirm('Удалить "'+s.name+'"?'))return;
       setSync('syncing');const snap=await db.collection('sheets').doc(s.id).collection('items').get();const batch=db.batch();snap.forEach(d=>batch.delete(d.ref));batch.delete(db.collection('sheets').doc(s.id));await batch.commit();
       closeModal('settingsModal');activeSheetId=null;renderWorkspace();
@@ -648,7 +641,7 @@ function getDragAfterElement(container,x){const els=[...container.querySelectorA
 function initPhotoUpload() {
     const fileInput = document.getElementById('photoFileInput');
     
-    // Обработка выбора файла
+    // Обработка выбора файла через клик
     fileInput.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file || !editingPhotoId) return;
@@ -662,13 +655,12 @@ function initPhotoUpload() {
             setSync('syncing');
             await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
             
-            // Обновляем локально
             const item = itemsCache.find(i => i.id === editingPhotoId);
             if (item) item.photoBase64 = base64;
             renderTable();
         };
         reader.readAsDataURL(file);
-        fileInput.value = ''; // сброс
+        fileInput.value = ''; 
     });
 
     // Глобальный делегат для кликов по кнопке фото
@@ -714,7 +706,6 @@ function renderTable(){
   document.getElementById('itemCounter').textContent='Всего товаров: '+list.length;
   if(!list.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:20px;color:#9ca3af">Нет товаров</td></tr>';return}
   tbody.innerHTML=list.map(it=>{const rb=(it.price*sheet.rate).toFixed(2),rt=(rb*(1+it.comm/100)).toFixed(2);
-  // Исправленная кнопка фото
   const ph=it.photoBase64?'<img src="'+it.photoBase64+'" class="photo-thumb" onclick="editPhoto(\''+it.id+'\')">':'<div class="photo-upload-btn" onclick="editPhoto(\''+it.id+'\')">+</div>';
   let th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">✏️ Ввести</div>';if(it.track){const c=cleanStr(it.track);th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">'+c.slice(0,-4)+'<span class="track-highlight">'+c.slice(-4)+'</span></div>'}const sc=a=>a?'active':'';return '<tr id="row-'+it.id+'"><td class="photo-cell">'+ph+'</td><td><b>'+it.name+'</b></td><td>'+(it.params||'—')+'</td><td>'+it.price.toFixed(2)+' ¥</td><td>'+rb+' ₽</td><td><b>'+rt+' ₽</b> ('+it.comm+'%)</td><td>'+th+'</td><td><div class="status-group"><div class="st-btn '+sc(it.stOrdered)+'" onclick="toggleStatus(\''+it.id+'\',\'stOrdered\')">Заказано</div><div class="st-btn '+sc(it.stWarehouse)+'" onclick="toggleStatus(\''+it.id+'\',\'stWarehouse\')">Склад</div><div class="st-btn '+sc(it.stHome)+'" onclick="toggleStatus(\''+it.id+'\',\'stHome\')">Дом</div></div></td><td><button class="delete-btn" onclick="deleteItem(\''+it.id+'\')">🗑️</button></td></tr>'}).join('');
 }
@@ -824,8 +815,38 @@ document.getElementById('scannerInput').addEventListener('keydown',function(e){
   this.value='';this.focus();setSync('syncing');db.collection('sheets').doc(sheet.id).collection('items').doc(item.id).update({stWarehouse:nw,stHome:nh}).catch(err=>console.error(err));
 });
 
-// ===== ОТЧЁТЫ =====
-function openClientReport(){const s=getCurrentSheet();if(!s)return;const m=document.getElementById('summaryMember').value;const members=m==='all'?s.members:[m];let h='<div style="text-align:center;margin-bottom:15px"><h2 style="margin:0;font-size:20px">📦 Отчёт по товарам</h2><p style="color:#6b7280;margin:6px 0 0;font-size:14px">'+s.name+' • Курс: 1 ¥ = '+s.rate+' ₽</p></div>';members.forEach(m=>{const l=itemsCache.filter(i=>i.name===m);if(!l.length)return;const sy=l.reduce((a,i)=>a+i.price,0),sc=l.reduce((a,i)=>a+(i.price*s.rate)*(1+i.comm/100),0);h+='<div style="background:#f3f4f6;padding:8px 12px;border-radius:6px;margin:15px 0 10px;font-size:15px;font-weight:600">👤 '+m+'</div><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#f9fafb;border-bottom:2px solid #d1d5db"><th style="text-align:left;padding:8px">Параметры</th><th style="text-align:right;padding:8px">Цена ¥</th><th style="text-align:right;padding:8px">Итого с комиссией</th></tr></thead><tbody>'+l.map(i=>{const r=((i.price*s.rate)*(1+i.comm/100)).toFixed(2);return '<tr style="border-bottom:1px solid #e5e7eb"><td style="padding:8px">'+(i.params||'—')+'</td><td style="text-align:right;padding:8px">'+i.price.toFixed(2)+' ¥</td><td style="text-align:right;padding:8px"><b>'+r+' ₽</b> ('+i.comm+'%)</td></tr>'}).join('')+'<tr style="background:#f9fafb;font-weight:700;border-top:2px solid #d1d5db"><td style="padding:10px 8px">ИТОГО</td><td style="text-align:right;padding:10px 8px">'+sy.toFixed(2)+' ¥</td><td style="text-align:right;padding:10px 8px">'+sc.toFixed(2)+' ₽</td></tr></tbody></table>'});h+='<div style="margin-top:20px;padding:12px;background:#fefce8;border:1px solid #fef08a;border-radius:8px;text-align:center;font-size:13px"><p style="margin:0;font-weight:700;color:#854d0e">❗ СУММА ЗА ТОВАРЫ ОПЛАЧИВАЕТСЯ СРАЗУ</p><p style="margin:6px 0 0;color:#854d0e">Доставка (~550₽/кг) после поступления в РФ</p><div style="margin-top:10px;padding-top:10px;border-top:1px dashed #d4d4d4"><p style="margin:0;font-size:14px">Перевод: <b>89050026867</b> (Озон Банк)</p></div></div>';document.getElementById('printArea').innerHTML=h;document.getElementById('reportModal').classList.add('active')}
+// ===== ОТЧЁТЫ С ФОТО =====
+function openClientReport(){
+  const s=getCurrentSheet();if(!s)return;
+  const m=document.getElementById('summaryMember').value;
+  const members=m==='all'?s.members:[m];
+  let h='<div style="text-align:center;margin-bottom:15px"><h2 style="margin:0;font-size:20px">📦 Отчёт по товарам</h2><p style="color:#6b7280;margin:6px 0 0;font-size:14px">'+s.name+' • Курс: 1 ¥ = '+s.rate+' ₽</p></div>';
+  
+  members.forEach(m=>{
+    const l=itemsCache.filter(i=>i.name===m);if(!l.length)return;
+    const sy=l.reduce((a,i)=>a+i.price,0),sc=l.reduce((a,i)=>a+(i.price*s.rate)*(1+i.comm/100),0);
+    h+='<div style="background:#f3f4f6;padding:8px 12px;border-radius:6px;margin:15px 0 10px;font-size:15px;font-weight:600">👤 '+m+'</div>';
+    h+='<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#f9fafb;border-bottom:2px solid #d1d5db"><th style="text-align:left;padding:8px;width:80px">Фото</th><th style="text-align:left;padding:8px">Параметры</th><th style="text-align:right;padding:8px">Цена ¥</th><th style="text-align:right;padding:8px">Итого с комиссией</th></tr></thead><tbody>';
+    
+    l.forEach(i=>{
+      const r=((i.price*s.rate)*(1+i.comm/100)).toFixed(2);
+      const photoHtml = i.photoBase64 ? `<img src="${i.photoBase64}" style="width:80px;height:80px;object-fit:cover;border-radius:4px;border:1px solid #e5e7eb">` : '<div style="width:80px;height:80px;background:#f3f4f6;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:12px">Нет фото</div>';
+      
+      h+=`<tr style="border-bottom:1px solid #e5e7eb">
+        <td style="padding:8px">${photoHtml}</td>
+        <td style="padding:8px">${i.params||'—'}</td>
+        <td style="text-align:right;padding:8px">${i.price.toFixed(2)} ¥</td>
+        <td style="text-align:right;padding:8px"><b>${r} ₽</b> (${i.comm}%)</td>
+      </tr>`;
+    });
+    
+    h+=`<tr style="background:#f9fafb;font-weight:700;border-top:2px solid #d1d5db"><td style="padding:10px 8px" colspan="2">ИТОГО</td><td style="text-align:right;padding:10px 8px">${sy.toFixed(2)} ¥</td><td style="text-align:right;padding:10px 8px">${sc.toFixed(2)} ₽</td></tr></tbody></table>`;
+  });
+  
+  h+='<div style="margin-top:20px;padding:12px;background:#fefce8;border:1px solid #fef08a;border-radius:8px;text-align:center;font-size:13px"><p style="margin:0;font-weight:700;color:#854d0e">❗ СУММА ЗА ТОВАРЫ ОПЛАЧИВАЕТСЯ СРАЗУ</p><p style="margin:6px 0 0;color:#854d0e">Доставка (~550₽/кг) после поступления в РФ</p><div style="margin-top:10px;padding-top:10px;border-top:1px dashed #d4d4d4"><p style="margin:0;font-size:14px">Перевод: <b>89050026867</b> (Озон Банк)</p></div></div>';
+  document.getElementById('printArea').innerHTML=h;document.getElementById('reportModal').classList.add('active');
+}
+
 function downloadPDF(){const c=document.getElementById('printArea').innerHTML,s=getCurrentSheet(),m=document.getElementById('summaryMember').value;let fn=s.name;if(m!=='all')fn=m;const w=window.open('','_blank');w.document.write('<html><head><title>'+fn+'</title><style>@page{size:A4 portrait;margin:15mm}body{font-family:Arial,sans-serif;padding:0;color:#222;margin:0}h2{margin:0 0 10px;font-size:22px;text-align:center}table{width:100%;border-collapse:collapse;font-size:13px}th{background:#f9fafb;border-bottom:2px solid #d1d5db;padding:10px 8px;font-weight:600;text-align:left}th:last-child,th:nth-child(2){text-align:right}td{padding:10px 8px;border-bottom:1px solid #e5e7eb;vertical-align:middle}tr{page-break-inside:avoid}@media print{body{padding:0}}</style></head><body>'+c+'</body></html>');w.document.close();setTimeout(()=>{w.focus();w.document.title=fn;w.print()},700)}
 function closeModal(id){document.getElementById(id).classList.remove('active')}
 function showToast(msg,type='info'){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),1500)}
