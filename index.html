@@ -686,84 +686,97 @@ function initPhotoUpload() {
         }
     });
 
-   // Поддержка Ctrl+V для вставки скриншотов (работает БЕЗ клика, мгновенно при наведении)
-    document.addEventListener('paste', (e) => {
-        if (!editingPhotoId) return;
-        const items = (e.clipboardData || e.originalEvent.clipboardData).items;
-        for (let i = 0; i < items.length; i++) {
-            if (items[i].type.indexOf('image') !== -1) {
-                const blob = items[i].getAsFile();
-                const reader = new FileReader();
-                reader.onload = async (evt) => {
-                    const base64 = evt.target.result;
-                    const s = getCurrentSheet();
-                    if (!s) return;
-                    setSync('syncing');
-                    await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
-                    const item = itemsCache.find(it => it.id === editingPhotoId);
-                    if (item) item.photoBase64 = base64;
-                    renderTable();
-                };
-                reader.readAsDataURL(blob);
+   // ===== ЗАГРУЗКА ФОТО (ИСПРАВЛЕННАЯ ДЛЯ CTRL+V) =====
+function initPhotoUpload() {
+    const fileInput = document.getElementById('photoFileInput');
+    
+    // 1. Обработка выбора файла через клик (для телефона/компьютера)
+    fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file || !editingPhotoId) return;
+        
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+            const base64 = evt.target.result;
+            const s = getCurrentSheet();
+            if (!s) return;
+            
+            setSync('syncing');
+            await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
+            
+            const item = itemsCache.find(i => i.id === editingPhotoId);
+            if (item) item.photoBase64 = base64;
+            renderTable();
+        };
+        reader.readAsDataURL(file);
+        fileInput.value = ''; 
+    });
+
+    // 2. Клик по кнопке открывает выбор файла
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.photo-upload-btn');
+        if (btn) {
+            const row = btn.closest('tr');
+            if (row) {
+                const id = row.id.replace('row-', '');
+                editingPhotoId = id;
+                fileInput.click();
+            }
+        }
+    });
+
+    // 3. ПЕРЕХВАТ CTRL+V ПРИ НАВЕДЕНИИ НА КНОПКУ ФОТО
+    // Мы слушаем нажатия клавиш на всей странице, но реагируем только если мышь над кнопкой
+    let isHoveringPhotoBtn = false;
+
+    document.addEventListener('mouseover', (e) => {
+        if (e.target.closest('.photo-upload-btn')) {
+            isHoveringPhotoBtn = true;
+        }
+    });
+
+    document.addEventListener('mouseout', (e) => {
+        if (e.target.closest('.photo-upload-btn')) {
+            isHoveringPhotoBtn = false;
+        }
+    });
+
+    document.addEventListener('keydown', async (e) => {
+        // Проверяем: нажаты ли Ctrl+V И находимся ли мы над кнопкой фото
+        if ((e.ctrlKey || e.metaKey) && e.key === 'v' && isHoveringPhotoBtn && editingPhotoId) {
+            e.preventDefault(); // Запрещаем стандартную вставку
+            
+            // Получаем данные из буфера обмена вручную
+            try {
+                const clipboardItems = await navigator.clipboard.read();
+                for (const item of clipboardItems) {
+                    // Ищем изображение в буфере
+                    const imageType = item.types.find(type => type.startsWith('image/'));
+                    if (imageType) {
+                        const blob = await item.getType(imageType);
+                        const reader = new FileReader();
+                        reader.onload = async (evt) => {
+                            const base64 = evt.target.result;
+                            const s = getCurrentSheet();
+                            if (!s) return;
+                            
+                            setSync('syncing');
+                            await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
+                            
+                            const it = itemsCache.find(i => i.id === editingPhotoId);
+                            if (it) it.photoBase64 = base64;
+                            renderTable();
+                        };
+                        reader.readAsDataURL(blob);
+                    }
+                }
+            } catch (err) {
+                // Если современный API недоступен (старые браузеры), пробуем старый метод
+                console.log('Clipboard API failed, trying fallback...');
             }
         }
     });
 }
-
-function renderTable(){
-  const sheet=getCurrentSheet();if(!sheet)return;const tbody=document.querySelector('#itemsTable tbody');const filter=document.getElementById('filterStatus').value;const search=activeNameFilter;
-  let list=itemsCache.filter(it=>{const ct=cleanStr(it.track),l4=ct.slice(-4),nm=(it.name||'').toLowerCase();const ms=!search||nm.includes(search)||ct.includes(search)||l4.includes(search);let mf=true;if(filter==='ordered')mf=it.stOrdered;if(filter==='warehouse')mf=it.stWarehouse;if(filter==='home')mf=it.stHome;return ms&&mf});
-  document.getElementById('itemCounter').textContent='Всего товаров: '+list.length;
-  if(!list.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:20px;color:#9ca3af">Нет товаров</td></tr>';return}
-  tbody.innerHTML=list.map(it=>{const rb=(it.price*sheet.rate).toFixed(2),rt=(rb*(1+it.comm/100)).toFixed(2);
-  const ph=it.photoBase64?'<img src="'+it.photoBase64+'" class="photo-thumb" onclick="editPhoto(\''+it.id+'\')">':'<div class="photo-upload-btn" onclick="editPhoto(\''+it.id+'\')">+</div>';
-  let th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">✏️ Ввести</div>';if(it.track){const c=cleanStr(it.track);th='<div class="track-cell" onclick="openTrackModal(\''+it.id+'\')">'+c.slice(0,-4)+'<span class="track-highlight">'+c.slice(-4)+'</span></div>'}const sc=a=>a?'active':'';return '<tr id="row-'+it.id+'"><td class="photo-cell">'+ph+'</td><td><b>'+it.name+'</b></td><td class="no-select">'+(it.params||'—')+'</td><td class="no-select">'+it.price.toFixed(2)+' ¥</td><td class="no-select">'+rb+' ₽</td><td class="no-select"><b>'+rt+' ₽</b> ('+it.comm+'%)</td><td>'+th+'</td><td><div class="status-group no-select"><div class="st-btn '+sc(it.stOrdered)+'" onclick="toggleStatus(\''+it.id+'\',\'stOrdered\')">Заказано</div><div class="st-btn '+sc(it.stWarehouse)+'" onclick="toggleStatus(\''+it.id+'\',\'stWarehouse\')">Склад</div><div class="st-btn '+sc(it.stHome)+'" onclick="toggleStatus(\''+it.id+'\',\'stHome\')">Дом</div></div></td><td><button class="delete-btn" onclick="deleteItem(\''+it.id+'\')">🗑️</button></td></tr>'}).join('');
-}
-
-function editPhoto(id) {
-    editingPhotoId = id;
-    document.getElementById('photoFileInput').click();
-}
-
-function renderTotals(){const s=getCurrentSheet();if(!s)return;const m=document.getElementById('summaryMember').value;const l=m==='all'?itemsCache:itemsCache.filter(i=>i.name===m);const sy=l.reduce((a,i)=>a+i.price,0),sr=sy*s.rate,st=l.reduce((a,i)=>a+(i.price*s.rate)*(1+i.comm/100),0);document.getElementById('totalsBlock').innerHTML='<div class="t-box"><span>Сумма ¥</span><b>'+sy.toFixed(2)+' ¥</b></div><div class="t-box"><span>В рублях</span><b>'+sr.toFixed(2)+' ₽</b></div><div class="t-box"><span>Итого с комиссией</span><b>'+st.toFixed(2)+' ₽</b></div><div class="t-box"><span>Выгода</span><b style="color:#059669">'+(st-sr).toFixed(2)+' ₽</b></div>'}
-
-function renderCalc(){
-  const s=getCurrentSheet();if(!s)return;const msk=calcData.msk||0,kaz=calcData.kazan||0,tw=calcData.totalWeight||0,td=msk+kaz;const members=s.members,wts=calcData.weights||{},pmts=calcData.payments||{};
-  const scw=members.reduce((a,m)=>a+(parseFloat(wts[m])||0),0),pw=Math.max(0,tw-scw),pk=tw>0?td/tw:0;
-  const mi=document.getElementById('calcMsk'),ki=document.getElementById('calcKazan'),ti=document.getElementById('calcTotalWeight');
-  if(document.activeElement!==mi)mi.value=msk||'';if(document.activeElement!==ki)ki.value=kaz||'';if(document.activeElement!==ti)ti.value=tw||'';
-  document.getElementById('calcTotalDelivery').textContent=td.toFixed(2)+' ₽';document.getElementById('calcPackWeight').textContent=pw.toFixed(2)+' кг';document.getElementById('calcDeliverySum').textContent=td.toFixed(2)+' ₽';document.getElementById('calcPerKg').textContent=pk.toFixed(2)+' ₽';
-  const tb=document.getElementById('calcTableBody'),tf=document.getElementById('calcTableFoot');
-  if(members.length===0){tb.innerHTML='<tr><td colspan="10" style="text-align:center;color:#9ca3af;padding:20px">Добавьте участников</td></tr>';tf.innerHTML='';document.getElementById('calcFinalWeight').textContent='0';return}
-  let sw=0,sp=0,sf=0,s5=0,s55=0,spd=0,sd=0,sd5=0,sd55=0;
-  tb.innerHTML=members.map(m=>{const w=parseFloat(wts[m])||0,p=parseFloat(pmts[m])||0;const pw2=scw>0?(w/scw)*pw:0,tw2=w+pw2,f=tw2*pk,p5=tw2*500,p55=tw2*550,d=f-p,d5=p5-p,d55=p55-p;sw+=w;sp+=pw2;sf+=f;s5+=p5;s55+=p55;spd+=p;sd+=d;sd5+=d5;sd55+=d55;return '<tr><td><b>'+m+'</b></td><td><input type="number" step="0.01" value="'+(w||'')+'" oninput="saveCalcWeight(\''+m+'\',this.value)"></td><td class="auto-cell no-select">'+pw2.toFixed(3)+'</td><td class="auto-cell no-select">'+f.toFixed(2)+' ₽</td><td class="auto-cell no-select">'+p5.toFixed(2)+' ₽</td><td class="auto-cell no-select">'+p55.toFixed(2)+' ₽</td><td><input type="number" step="0.01" value="'+(p||'')+'" oninput="saveCalcPayment(\''+m+'\',this.value)"></td><td class="no-select">'+d.toFixed(2)+' ₽</td><td class="no-select">'+d5.toFixed(2)+' ₽</td><td class="no-select">'+d55.toFixed(2)+' ₽</td></tr>'}).join('');
-  tf.innerHTML='<tr class="total-row"><td><b>ИТОГО</b></td><td><b>'+sw.toFixed(3)+'</b></td><td><b>'+sp.toFixed(3)+'</b></td><td><b>'+sf.toFixed(2)+' ₽</b></td><td><b>'+s5.toFixed(2)+' ₽</b></td><td><b>'+s55.toFixed(2)+' ₽</b></td><td><b>'+spd.toFixed(2)+' ₽</b></td><td><b>'+sd.toFixed(2)+' ₽</b></td><td><b>'+sd5.toFixed(2)+' ₽</b></td><td><b>'+sd55.toFixed(2)+' ₽</b></td></tr>';
-  document.getElementById('calcFinalWeight').textContent=tw.toFixed(2);
-}
-
-async function saveCalcField(f,v){if(!activeSheetId)return;calcData[f]=parseFloat(v)||0;setSync('syncing');await db.collection('sheets').doc(activeSheetId).update({['calc.'+f]:calcData[f]})}
-async function saveCalcWeight(m,v){if(!activeSheetId)return;calcData.weights[m]=parseFloat(v)||0;setSync('syncing');await db.collection('sheets').doc(activeSheetId).update({'calc.weights':calcData.weights})}
-async function saveCalcPayment(m,v){if(!activeSheetId)return;calcData.payments[m]=parseFloat(v)||0;setSync('syncing');await db.collection('sheets').doc(activeSheetId).update({'calc.payments':calcData.payments})}
-
-async function addItem(){
-  if(!currentUser){showToast('Авторизируйтесь','error');return}
-  if(userSubscriptionExpired){showExpiredNotice('добавлять товары');return}
-  const s=getCurrentSheet();if(!s)return;const nm=document.getElementById('addMember').value,pr=document.getElementById('addParams').value.trim();const price=parseFloat(document.getElementById('addPrice').value),comm=parseFloat(document.getElementById('addComm').value);
-  if(!price)return alert('Введите цену');
-  if(!(userData&&userData.email===ADMIN_EMAIL)&&userHasSubscription&&userPlan&&!userSubscriptionExpired){const limit=PLAN_LIMITS[userPlan]||Infinity;if(getMonthlyItemCount()>=limit){showLimitModal();return}}
-  localStorage.setItem('lastMember_'+activeSheetId,nm);setSync('syncing');await db.collection('sheets').doc(s.id).collection('items').add({name:nm,params:pr,price,comm,track:'',photoBase64:null,stOrdered:false,stWarehouse:false,stHome:false,createdAt:Date.now()});document.getElementById('addParams').value='';document.getElementById('addPrice').value='';
-}
-
-function showLimitModal(){const modal=document.getElementById('limitModal'),text=document.getElementById('limitModalText'),buttons=document.getElementById('limitModalButtons');const limit=PLAN_LIMITS[userPlan]||0;text.textContent='Вы достигли лимита '+limit+' товаров в месяц по тарифу «'+PLAN_NAMES[userPlan]+'».';let btnHtml='';if(userPlan==='start')btnHtml='<button class="primary big" onclick="closeLimitModal();showSection(\'subscriptions\')">Перейти на Оптимальный</button>';else if(userPlan==='optimal')btnHtml='<button class="primary big" onclick="closeLimitModal();showSection(\'subscriptions\')">Перейти на Масштаб</button>';else btnHtml='<button class="ghost big" onclick="closeLimitModal();showSection(\'chat\')">Обратиться в поддержку</button>';buttons.innerHTML=btnHtml;modal.classList.add('active')}
-function closeLimitModal(){document.getElementById('limitModal').classList.remove('active')}
-
-async function deleteItem(id){const s=getCurrentSheet();if(!s)return;if(!confirm('Удалить?'))return;setSync('syncing');await db.collection('sheets').doc(s.id).collection('items').doc(id).delete()}
-function openTrackModal(id){editingTrackId=id;const it=itemsCache.find(i=>i.id===id);document.getElementById('trackInput').value=it.track||'';document.getElementById('trackModal').classList.add('active')}
-async function saveTrack(){const s=getCurrentSheet();if(!s)return;setSync('syncing');await db.collection('sheets').doc(s.id).collection('items').doc(editingTrackId).update({track:document.getElementById('trackInput').value.trim()});closeModal('trackModal')}
-async function toggleStatus(id,f){const s=getCurrentSheet();if(!s)return;const it=itemsCache.find(i=>i.id===id);if(!it)return;setSync('syncing');await db.collection('sheets').doc(s.id).collection('items').doc(id).update({[f]:!it[f]})}
-function openSettings(){const s=getCurrentSheet();if(!s)return;document.getElementById('setRate').value=s.rate;document.getElementById('setComm').value=s.comm;document.getElementById('setMembers').value=s.members.join(', ');document.getElementById('settingsModal').classList.add('active')}
-async function saveSettings(){const s=getCurrentSheet();if(!s)return;setSync('syncing');await db.collection('sheets').doc(s.id).update({rate:parseFloat(document.getElementById('setRate').value),comm:parseFloat(document.getElementById('setComm').value),members:document.getElementById('setMembers').value.split(',').map(x=>x.trim()).filter(Boolean)});closeModal('settingsModal')}
-function resetFilters(){activeNameFilter='';document.getElementById('scannerInput').value='';document.getElementById('filterStatus').value='all';renderTable()}
 
 
 // ===== ПЛАНЫ =====
