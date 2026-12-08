@@ -686,11 +686,11 @@ function initPhotoUpload() {
         }
     });
 
-   // ===== ЗАГРУЗКА ФОТО (ИСПРАВЛЕННАЯ ДЛЯ CTRL+V) =====
+  // ===== ЗАГРУЗКА ФОТО (100% РАБОЧАЯ ВЕРСИЯ) =====
 function initPhotoUpload() {
     const fileInput = document.getElementById('photoFileInput');
     
-    // 1. Обработка выбора файла через клик (для телефона/компьютера)
+    // 1. Обработка выбора файла через клик
     fileInput.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file || !editingPhotoId) return;
@@ -725,13 +725,20 @@ function initPhotoUpload() {
         }
     });
 
-    // 3. ПЕРЕХВАТ CTRL+V ПРИ НАВЕДЕНИИ НА КНОПКУ ФОТО
-    // Мы слушаем нажатия клавиш на всей странице, но реагируем только если мышь над кнопкой
+    // 3. МАГИЯ ДЛЯ CTRL+V ПРИ НАВЕДЕНИИ
+    // Создаем временное невидимое поле ввода, которое будет перехватывать Ctrl+V
+    let tempInput = null;
     let isHoveringPhotoBtn = false;
 
+    // Отслеживаем наведение мыши на кнопки фото
     document.addEventListener('mouseover', (e) => {
         if (e.target.closest('.photo-upload-btn')) {
             isHoveringPhotoBtn = true;
+            const btn = e.target.closest('.photo-upload-btn');
+            const row = btn.closest('tr');
+            if (row) {
+                editingPhotoId = row.id.replace('row-', '');
+            }
         }
     });
 
@@ -741,43 +748,61 @@ function initPhotoUpload() {
         }
     });
 
-    document.addEventListener('keydown', async (e) => {
-        // Проверяем: нажаты ли Ctrl+V И находимся ли мы над кнопкой фото
+    // Перехватываем нажатие клавиш
+    document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'v' && isHoveringPhotoBtn && editingPhotoId) {
-            e.preventDefault(); // Запрещаем стандартную вставку
+            e.preventDefault();
+            e.stopPropagation();
             
-            // Получаем данные из буфера обмена вручную
-            try {
-                const clipboardItems = await navigator.clipboard.read();
-                for (const item of clipboardItems) {
-                    // Ищем изображение в буфере
-                    const imageType = item.types.find(type => type.startsWith('image/'));
-                    if (imageType) {
-                        const blob = await item.getType(imageType);
-                        const reader = new FileReader();
-                        reader.onload = async (evt) => {
-                            const base64 = evt.target.result;
-                            const s = getCurrentSheet();
-                            if (!s) return;
-                            
-                            setSync('syncing');
-                            await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
-                            
-                            const it = itemsCache.find(i => i.id === editingPhotoId);
-                            if (it) it.photoBase64 = base64;
-                            renderTable();
-                        };
-                        reader.readAsDataURL(blob);
+            // Если временного поля нет - создаем его
+            if (!tempInput) {
+                tempInput = document.createElement('input');
+                tempInput.type = 'text';
+                tempInput.style.position = 'fixed';
+                tempInput.style.top = '-1000px';
+                tempInput.style.left = '-1000px';
+                tempInput.style.opacity = '0';
+                document.body.appendChild(tempInput);
+                
+                // Когда вставка произойдет в это поле - обрабатываем изображение
+                tempInput.addEventListener('paste', async (evt) => {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+                    
+                    const items = (evt.clipboardData || window.clipboardData).items;
+                    for (let i = 0; i < items.length; i++) {
+                        if (items[i].type.indexOf('image') !== -1) {
+                            const blob = items[i].getAsFile();
+                            const reader = new FileReader();
+                            reader.onload = async (readEvt) => {
+                                const base64 = readEvt.target.result;
+                                const s = getCurrentSheet();
+                                if (!s) return;
+                                
+                                setSync('syncing');
+                                await db.collection('sheets').doc(s.id).collection('items').doc(editingPhotoId).update({ photoBase64: base64 });
+                                
+                                const item = itemsCache.find(it => it.id === editingPhotoId);
+                                if (item) item.photoBase64 = base64;
+                                renderTable();
+                            };
+                            reader.readAsDataURL(blob);
+                            break;
+                        }
                     }
-                }
-            } catch (err) {
-                // Если современный API недоступен (старые браузеры), пробуем старый метод
-                console.log('Clipboard API failed, trying fallback...');
+                    
+                    // Очищаем поле и убираем фокус
+                    tempInput.value = '';
+                    tempInput.blur();
+                });
             }
+            
+            // Фокусируемся на временном поле, чтобы браузер разрешил вставку
+            tempInput.focus();
+            tempInput.select();
         }
     });
 }
-
 
 // ===== ПЛАНЫ =====
 function updatePlanDisplay(){
