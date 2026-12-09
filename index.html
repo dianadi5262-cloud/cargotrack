@@ -652,7 +652,7 @@ function getDragAfterElement(container,x){const els=[...container.querySelectorA
 // ===== ЗАГРУЗКА ФОТО (ЧЕРЕЗ СКРЫТЫЙ TEXTAREA) =====
 function initPhotoUpload() {
     const fileInput = document.getElementById('photoFileInput');
-    const pasteTrap = document.getElementById('pasteTrap');
+    const pasteTrap = document.getElementById('pasteTrap'); // Скрытый textarea
     
     // Обработка выбора файла через клик
     fileInput.addEventListener('change', async (e) => {
@@ -718,34 +718,37 @@ function initPhotoUpload() {
             }
         }
         
-        // Очищаем ловушку и убираем фокус
         pasteTrap.value = '';
         pasteTrap.blur();
     });
 
-    // Перехватываем Ctrl+V при наведении на кнопку фото
+    // Отслеживаем наведение мыши на кнопки фото
+    let isHoveringPhotoBtn = false;
+    
     document.addEventListener('mouseover', (e) => {
         if (e.target.closest('.photo-upload-btn')) {
+            isHoveringPhotoBtn = true;
             const btn = e.target.closest('.photo-upload-btn');
             const row = btn.closest('tr');
-            if (row) {
-                editingPhotoId = row.id.replace('row-', '');
-            }
+            if (row) editingPhotoId = row.id.replace('row-', '');
         }
     });
 
+    document.addEventListener('mouseout', (e) => {
+        if (e.target.closest('.photo-upload-btn')) {
+            isHoveringPhotoBtn = false;
+        }
+    });
+
+    // Перехватываем Ctrl+V и перенаправляем в ловушку
     document.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key === 'v' && editingPhotoId) {
-            // Проверяем, находимся ли мы над кнопкой фото
-            const activeEl = document.activeElement;
-            if (activeEl && activeEl.closest('.photo-upload-btn')) {
-                e.preventDefault();
-                e.stopPropagation();
-                
-                // Фокусируемся на скрытом textarea, чтобы перехватить вставку
-                pasteTrap.focus();
-                pasteTrap.select();
-            }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'v' && isHoveringPhotoBtn && editingPhotoId) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Фокусируемся на скрытом textarea, чтобы браузер разрешил вставку
+            pasteTrap.focus();
+            pasteTrap.select();
         }
     });
 }
