@@ -714,7 +714,10 @@ function attachItemsListener(){
     sheetItemCounts[activeSheetId]=itemsCache.length;
     allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
     if(userData)userData.usedItemsCount=allUserItemsCount;
-    setSync('online');render();updatePlanDisplay();updateSubscriptionsDisplay();
+    setSync('online');
+    render();
+    updatePlanDisplay();
+    updateSubscriptionsDisplay();
   },err=>{console.error(err);setSync('offline')});
   db.collection('sheets').doc(activeSheetId).onSnapshot(doc=>{
     if(doc.exists){
@@ -877,28 +880,41 @@ async function addItem(){
   const newItem={name:nm,params:pr,price,comm,track:'',photoBase64:null,stOrdered:false,stWarehouse:false,stHome:false,createdAt:now};
   document.getElementById('addParams').value='';
   document.getElementById('addPrice').value='';
-  const docRef=await db.collection('sheets').doc(s.id).collection('items').add(newItem);
-  itemsCache.unshift({id:docRef.id,...newItem});
-  sheetItemCounts[s.id]=(sheetItemCounts[s.id]||0)+1;
-  allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
-  if(userData)userData.usedItemsCount=allUserItemsCount;
-  renderTable();renderTotals();updatePlanDisplay();updateSubscriptionsDisplay();
-  db.collection('users').doc(currentUser.uid).update({usedItemsCount:allUserItemsCount}).catch(()=>{});
+  try{
+    const docRef=await db.collection('sheets').doc(s.id).collection('items').add(newItem);
+    itemsCache.unshift({id:docRef.id,...newItem});
+    sheetItemCounts[s.id]=(sheetItemCounts[s.id]||0)+1;
+    allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
+    if(userData)userData.usedItemsCount=allUserItemsCount;
+    renderTable();
+    renderTotals();
+    updatePlanDisplay();
+    updateSubscriptionsDisplay();
+    db.collection('users').doc(currentUser.uid).update({usedItemsCount:allUserItemsCount}).catch(()=>{});
+  }catch(e){
+    console.error(e);
+    showToast('Ошибка добавления товара','error');
+  }
 }
-
-function showLimitModal(){const modal=document.getElementById('limitModal'),text=document.getElementById('limitModalText'),buttons=document.getElementById('limitModalButtons');const limit=PLAN_LIMITS[userPlan]||0;text.textContent='Вы достигли лимита '+limit+' товаров за текущий период по тарифу «'+PLAN_NAMES[userPlan]+'».';let btnHtml='';if(userPlan==='start')btnHtml='<button class="primary big" onclick="closeLimitModal();showSection(\'subscriptions\')">Перейти на Оптимальный</button>';else if(userPlan==='optimal')btnHtml='<button class="primary big" onclick="closeLimitModal();showSection(\'subscriptions\')">Перейти на Масштаб</button>';else btnHtml='<button class="ghost big" onclick="closeLimitModal();showSection(\'chat\')">Обратиться в поддержку</button>';buttons.innerHTML=btnHtml;modal.classList.add('active')}
-function closeLimitModal(){document.getElementById('limitModal').classList.remove('active')}
 
 async function deleteItem(id){
   const s=getCurrentSheet();if(!s)return;if(!confirm('Удалить?'))return;
   setSync('syncing');
-  await db.collection('sheets').doc(s.id).collection('items').doc(id).delete();
-  itemsCache=itemsCache.filter(i=>i.id!==id);
-  sheetItemCounts[s.id]=Math.max(0,(sheetItemCounts[s.id]||1)-1);
-  allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
-  if(userData)userData.usedItemsCount=allUserItemsCount;
-  renderTable();renderTotals();updatePlanDisplay();updateSubscriptionsDisplay();
-  db.collection('users').doc(currentUser.uid).update({usedItemsCount:allUserItemsCount}).catch(()=>{});
+  try{
+    await db.collection('sheets').doc(s.id).collection('items').doc(id).delete();
+    itemsCache=itemsCache.filter(i=>i.id!==id);
+    sheetItemCounts[s.id]=Math.max(0,(sheetItemCounts[s.id]||1)-1);
+    allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
+    if(userData)userData.usedItemsCount=allUserItemsCount;
+    renderTable();
+    renderTotals();
+    updatePlanDisplay();
+    updateSubscriptionsDisplay();
+    db.collection('users').doc(currentUser.uid).update({usedItemsCount:allUserItemsCount}).catch(()=>{});
+  }catch(e){
+    console.error(e);
+    showToast('Ошибка удаления','error');
+  }
 }
 function openTrackModal(id){editingTrackId=id;const it=itemsCache.find(i=>i.id===id);document.getElementById('trackInput').value=it.track||'';document.getElementById('trackModal').classList.add('active')}
 async function saveTrack(){const s=getCurrentSheet();if(!s)return;setSync('syncing');await db.collection('sheets').doc(s.id).collection('items').doc(editingTrackId).update({track:document.getElementById('trackInput').value.trim()});closeModal('trackModal')}
