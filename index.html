@@ -419,24 +419,24 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
         <div class="search-bar"><input type="text" id="userSearch" placeholder="Поиск по ID, имени или email..." oninput="filterUsers()"></div>
         <div class="table-wrap"><table><thead><tr><th>ID</th><th>Имя</th><th>Email</th><th>Тариф / Дата оконч.</th><th>Товары (исп. / ост. / лимит)</th><th>Действия</th></tr></thead><tbody id="usersTableBody"></tbody></table></div>
       </div></div>
-      <div class="admin-section" id="adminChats"><div class="card"><h3>Диалоги с пользователями</h3><div style="display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:12px"><div id="chatDialogsList" style="max-height:520px;overflow-y:auto"></div><div id="chatWindowArea"><div style="text-align:center;padding:40px;color:#6b7280"><div style="font-size:40px">💬</div><div>Выберите диалог слева</div></div></div></div></div></div>
+            <div class="admin-section" id="adminChats"><div class="card"><h3>Диалоги с пользователями</h3>...
+      </div></div>
+      <div class="admin-section" id="adminActivity">
+        <div class="card">
+          <h3>📊 Активность пользователей</h3>
+          <div class="admin-stats" style="margin-top:16px">
+            <div class="stat-card blue"><div class="label">Онлайн сейчас</div><div class="value" id="statOnlineNow">0</div><div class="sub" id="statOnlineList"></div></div>
+            <div class="stat-card green"><div class="label">Всего авторизованных</div><div class="value" id="statTotalAuth">0</div></div>
+            <div class="stat-card orange"><div class="label">Анонимных сегодня</div><div class="value" id="statAnonToday">0</div></div>
+            <div class="stat-card purple"><div class="label">Непрочитанных чатов</div><div class="value" id="statUnreadChats">0</div></div>
+          </div>
+          <h3 style="margin-top:24px">📅 Посещения по дням</h3>
+          <div id="visitsCalendar" style="margin-top:12px"></div>
+          <h3 style="margin-top:24px">👥 История посещений</h3>
+          <div id="userVisitsList" style="margin-top:12px;max-height:400px;overflow-y:auto"></div>
+        </div>
+      </div>
     </div></div>
-  </div>
-</div>
-    
-<div class="admin-section" id="adminActivity">
-  <div class="card">
-    <h3>📊 Активность пользователей</h3>
-    <div class="admin-stats" style="margin-top:16px">
-      <div class="stat-card blue"><div class="label">Онлайн сейчас</div><div class="value" id="statOnlineNow">0</div><div class="sub" id="statOnlineList"></div></div>
-      <div class="stat-card green"><div class="label">Всего авторизованных</div><div class="value" id="statTotalAuth">0</div></div>
-      <div class="stat-card orange"><div class="label">Анонимных сегодня</div><div class="value" id="statAnonToday">0</div></div>
-      <div class="stat-card purple"><div class="label">Непрочитанных чатов</div><div class="value" id="statUnreadChats">0</div></div>
-    </div>
-    <h3 style="margin-top:24px">📅 Посещения по дням</h3>
-    <div id="visitsCalendar" style="margin-top:12px"></div>
-    <h3 style="margin-top:24px">👥 История посещений</h3>
-    <div id="userVisitsList" style="margin-top:12px;max-height:400px;overflow-y:auto"></div>
   </div>
 </div>
     
@@ -1282,23 +1282,40 @@ async function loadAdminData(){
   }catch(e){console.error(e)}
 }
 
+    function renderAdminDashboard(){
+  const total=allUsers.length,byPlan={start:0,optimal:0,scale:0};
+  allUsers.forEach(u=>{const sub=computeSubscriptionState(u);if(!sub.expired&&byPlan[sub.plan]!==undefined)byPlan[sub.plan]++});
+  document.getElementById('statUsers').textContent=total;
+  document.getElementById('statActive').textContent=byPlan.start+byPlan.optimal+byPlan.scale;
+  document.getElementById('statByPlan').textContent='Старт:'+byPlan.start+' | Опт:'+byPlan.optimal+' | Масш:'+byPlan.scale;
+  document.getElementById('statTickets').textContent=0;
+  const now=new Date();
+  const thisMonth=allPayments.filter(p=>{const d=new Date(p.createdAt);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  const monthSum=thisMonth.reduce((s,p)=>s+(parseFloat(p.amount)||0),0),totalSum=allPayments.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
+  document.getElementById('statRevenueMonth').textContent=monthSum.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽';
+  document.getElementById('statRevenueTotal').textContent=totalSum.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽';
+}
+
 async function renderActivityTab(){
-  const onlineSnap=await db.collection('online').where('isOnline','==',true).get();
-  const onlineUsers=onlineSnap.docs.map(d=>d.data());
-  document.getElementById('statOnlineNow').textContent=onlineUsers.length;
-  document.getElementById('statOnlineList').innerHTML=onlineUsers.slice(0,5).map(u=>{const usr=allUsers.find(x=>x.id===u.userId);return usr?usr.name:u.userId.slice(0,8)}).join(', ')||'—';
-  document.getElementById('statTotalAuth').textContent=allUsers.length;
-  const today=new Date();today.setHours(0,0,0,0);
-  const anonSnap=await db.collection('visits').where('isAuthorized','==',false).where('startTime','>=',today.getTime()).get();
-  document.getElementById('statAnonToday').textContent=anonSnap.size;
-  const unreadChats=allChats?Object.values(allChats).flat().filter(m=>m.sender==='user'&&!m.read).length:0;
-  document.getElementById('statUnreadChats').textContent=unreadChats;
-  const visitsSnap=await db.collection('visits').orderBy('startTime','desc').limit(100).get();
-  const byDay={};visitsSnap.docs.forEach(d=>{const data=d.data();const date=new Date(data.startTime).toLocaleDateString('ru-RU');if(!byDay[date])byDay[date]={auth:0,anon:0};if(data.isAuthorized)byDay[date].auth++;else byDay[date].anon++});
-  const days=Object.keys(byDay).sort().reverse().slice(0,30);
-  document.getElementById('visitsCalendar').innerHTML=days.map(day=>`<div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9fafb;border-radius:6px;margin-bottom:4px;font-size:13px"><span>${day}</span><span><b style="color:#3b82f6">${byDay[day].auth}</b> авториз. | <b style="color:#6b7280">${byDay[day].anon}</b> анонимных</span></div>`).join('')||'<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
-  const userVisits={};visitsSnap.docs.forEach(d=>{const data=d.data();if(data.isAuthorized&&data.userId!=='anonymous'){if(!userVisits[data.userId])userVisits[data.userId]=[];userVisits[data.userId].push(data)}});
-  document.getElementById('userVisitsList').innerHTML=Object.keys(userVisits).map(uid=>{const user=allUsers.find(u=>u.id===uid);const v=userVisits[uid];const totalDur=v.reduce((s,x)=>s+(x.duration||0),0);return `<div style="padding:12px;background:#f9fafb;border-radius:8px;margin-bottom:8px"><div style="font-weight:600;margin-bottom:4px">${user?.name||uid.slice(0,8)}</div><div style="font-size:12px;color:#6b7280">Посещений: ${v.length} | Всего: ${totalDur} мин</div><div style="font-size:11px;color:#9ca3af;margin-top:4px">Последний: ${new Date(v[0].startTime).toLocaleString('ru-RU')}</div></div>`}).join('')||'<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
+  try{
+    const onlineSnap=await db.collection('online').where('isOnline','==',true).get();
+    const onlineUsers=onlineSnap.docs.map(d=>d.data());
+    document.getElementById('statOnlineNow').textContent=onlineUsers.length;
+    document.getElementById('statOnlineList').innerHTML=onlineUsers.slice(0,5).map(u=>{const usr=allUsers.find(x=>x.id===u.userId);return usr?usr.name:u.userId.slice(0,8)}).join(', ')||'—';
+    document.getElementById('statTotalAuth').textContent=allUsers.length;
+    const today=new Date();today.setHours(0,0,0,0);
+    let anonCount=0;
+    try{const anonSnap=await db.collection('visits').where('isAuthorized','==',false).where('startTime','>=',today.getTime()).get();anonCount=anonSnap.size}catch(_){anonCount=0}
+    document.getElementById('statAnonToday').textContent=anonCount;
+    const unreadChats=allChats?Object.values(allChats).flat().filter(m=>m.sender==='user'&&!m.read).length:0;
+    document.getElementById('statUnreadChats').textContent=unreadChats;
+    let visitsSnap;try{visitsSnap=await db.collection('visits').orderBy('startTime','desc').limit(100).get()}catch(_){visitsSnap={docs:[]}}
+    const byDay={};visitsSnap.docs.forEach(d=>{const data=d.data();const date=new Date(data.startTime).toLocaleDateString('ru-RU');if(!byDay[date])byDay[date]={auth:0,anon:0};if(data.isAuthorized)byDay[date].auth++;else byDay[date].anon++});
+    const days=Object.keys(byDay).sort().reverse().slice(0,30);
+    document.getElementById('visitsCalendar').innerHTML=days.map(day=>`<div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9fafb;border-radius:6px;margin-bottom:4px;font-size:13px"><span>${day}</span><span><b style="color:#3b82f6">${byDay[day].auth}</b> авториз. | <b style="color:#6b7280">${byDay[day].anon}</b> анонимных</span></div>`).join('')||'<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
+    const userVisits={};visitsSnap.docs.forEach(d=>{const data=d.data();if(data.isAuthorized&&data.userId!=='anonymous'){if(!userVisits[data.userId])userVisits[data.userId]=[];userVisits[data.userId].push(data)}});
+    document.getElementById('userVisitsList').innerHTML=Object.keys(userVisits).map(uid=>{const user=allUsers.find(u=>u.id===uid);const v=userVisits[uid];const totalDur=v.reduce((s,x)=>s+(x.duration||0),0);return `<div style="padding:12px;background:#f9fafb;border-radius:8px;margin-bottom:8px"><div style="font-weight:600;margin-bottom:4px">${user?.name||uid.slice(0,8)}</div><div style="font-size:12px;color:#6b7280">Посещений: ${v.length} | Всего: ${totalDur} мин</div><div style="font-size:11px;color:#9ca3af;margin-top:4px">Последний: ${new Date(v[0].startTime).toLocaleString('ru-RU')}</div></div>`}).join('')||'<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
+  }catch(e){console.error('Activity render error:',e)}
 }
 
 function renderUsersTable(){
@@ -1416,7 +1433,16 @@ async function changeUserPlan(userId){
   await loadAdminData();renderUsersTable();renderAdminDashboard();
 }
 
-
+async function toggleUserStatus(userId){
+  const user=allUsers.find(u=>u.id===userId);if(!user)return;
+  const ns=user.status==='blocked'?'active':'blocked';
+  const reason=ns==='blocked'?prompt('Причина блокировки:'):null;
+  if(ns==='blocked'&&!reason)return;
+  await db.collection('users').doc(userId).update({status:ns,blockReason:reason||''});
+  showToast('Статус изменён','success');
+  loadAdminData().then(renderUsersTable);
+}
+    
 function renderAdminChats(){
   const list=document.getElementById('chatDialogsList');
   const userIds=Object.keys(allChats).sort((a,b)=>{
