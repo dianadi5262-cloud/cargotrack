@@ -549,11 +549,10 @@ auth.onAuthStateChanged(async(user)=>{
       });
       userDoc=await db.collection('users').doc(user.uid).get();
     }
-    userData=userDoc.data();applyUserData();showApp();
+       userData=userDoc.data();applyUserData();showApp();
       trackVisit(user.uid,true);updateOnlineStatus(user.uid,true);resetInactivityTimer();
 if(onlineCheckInterval)clearInterval(onlineCheckInterval);
 onlineCheckInterval=setInterval(()=>{if(currentUser)updateOnlineStatus(currentUser.uid,true)},30000);
-loadUnreadMessagesCount();
   }else{
     currentUser=null;userData=null;
     if(sheetsListenerUnsub){sheetsListenerUnsub();sheetsListenerUnsub=null}
@@ -652,11 +651,17 @@ function fallbackCopy(text,label){
 function copyProfileId(){copyText(document.getElementById('profileId').value,'ID скопирован')}
 function loadUnreadMessagesCount(){
   if(!currentUser)return;
-  db.collection('chats').where('userId','==',currentUser.uid).where('sender','==','admin').where('read','==',false).onSnapshot(snap=>{
-    unreadMessagesCount=snap.size;updateChatBadge();
+  if(userChatUnsub)userChatUnsub();
+  userChatUnsub=db.collection('chats').where('userId','==',currentUser.uid).onSnapshot(snap=>{
+    const msgs=snap.docs.map(d=>({id:d.id,...d.data()}));
+    allChats[currentUser.uid]=msgs;
+    unreadMessagesCount=msgs.filter(m=>m.sender==='admin'&&!m.read).length;
+    updateChatBadge();
+    renderUserChatMessages();
   });
 }
 function updateChatBadge(){
+  if(!currentUser)return;
   const nav=document.getElementById('navChat');if(!nav)return;
   let badge=nav.querySelector('.unread-badge');
   if(unreadMessagesCount>0){
@@ -666,9 +671,14 @@ function updateChatBadge(){
 }
 function markMessagesAsRead(){
   if(!currentUser)return;
-  db.collection('chats').where('userId','==',currentUser.uid).where('sender','==','admin').where('read','==',false).get().then(snap=>{
-    const batch=db.batch();snap.docs.forEach(d=>batch.update(d.ref,{read:true}));return batch.commit();
-  }).catch(()=>{});
+  const msgs=allChats[currentUser.uid]||[];
+  const batch=db.batch();
+  msgs.forEach(m=>{
+    if(m.sender==='admin'&&!m.read&&m.id){
+      batch.update(db.collection('chats').doc(m.id),{read:true});
+    }
+  });
+  batch.commit().catch(()=>{});
 }
 function buildSidebar(){
   const nav=document.getElementById('sidebarNav');
@@ -1305,8 +1315,12 @@ async function renderActivityTab(){
     document.getElementById('statOnlineList').innerHTML=onlineUsers.slice(0,5).map(u=>{const usr=allUsers.find(x=>x.id===u.userId);return usr?usr.name:u.userId.slice(0,8)}).join(', ')||'—';
     document.getElementById('statTotalAuth').textContent=allUsers.length;
     const today=new Date();today.setHours(0,0,0,0);
-    let anonCount=0;
-    try{const anonSnap=await db.collection('visits').where('isAuthorized','==',false).where('startTime','>=',today.getTime()).get();anonCount=anonSnap.size}catch(_){anonCount=0}
+       let anonCount=0;
+    try{
+      const anonSnap=await db.collection('visits').where('isAuthorized','==',false).get();
+      const todayTime=today.getTime();
+      anonSnap.docs.forEach(d=>{if(d.data().startTime>=todayTime)anonCount++});
+    }catch(_){anonCount=0}
     document.getElementById('statAnonToday').textContent=anonCount;
     const unreadChats=allChats?Object.values(allChats).flat().filter(m=>m.sender==='user'&&!m.read).length:0;
     document.getElementById('statUnreadChats').textContent=unreadChats;
@@ -1513,7 +1527,7 @@ async function deleteAdminChat(userId){
   renderAdminChats();showToast('Диалог удалён','success');
 }
     
-// хз че
+// Автообновление каждые 3 секунды
 setInterval(()=>{
   if(currentUser&&userData){
     db.collection('users').doc(currentUser.uid).get().then(doc=>{
@@ -1521,11 +1535,11 @@ setInterval(()=>{
         const newData=doc.data();const sub=computeSubscriptionState(newData);
         const planChanged=sub.plan!==userPlan||sub.expired!==userSubscriptionExpired;
         const itemsChanged=typeof newData.usedItemsCount==='number'&&newData.usedItemsCount!==allUserItemsCount;
-        if(planChanged||itemsChanged){userData=newData;applyUserData();updateProfileDisplay();updatePlanDisplay();updateSubscriptionsDisplay();updateWorkspaceButtons();renderWorkspace()}
+        if(planChanged||itemsChanged){userData=newData;applyUserData();updateProfileDisplay();updatePlanDisplay();updateSubscriptionsDisplay();updateWorkspaceButtons();renderWorkspace();buildSidebar()}
       }
     }).catch(()=>{});
   }
-},3000);
+},1000);
     
 initPhotoUpload();
 </script>
