@@ -738,67 +738,63 @@ function getMonthlyItemCount(){return allUserItemsCount}
 
 function renderWorkspace(){
   const expiredBanner=document.getElementById('expiredBanner'),expiredText=document.getElementById('expiredBannerText');
+  const blockedEl=document.getElementById('blockedWorkspace');
+  const emptyEl=document.getElementById('emptyWorkspace');
+  const contentEl=document.getElementById('workspaceContent');
   
-  // Баннер истекшей/снятой подписки
-  if(userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0)){
+  // Определяем статус пользователя
+  const isAdmin = userData && userData.email === ADMIN_EMAIL;
+  const hasActiveSub = userHasSubscription && !userSubscriptionExpired;
+  const hadSubscription = userSubscriptionExpired || (!userHasSubscription && userPlanStartDate); // была, но закончилась/снята
+  const isExpiredOrRevoked = userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0);
+  
+  // Баннер для бывалых (была подписка, но закончилась/снята)
+  if(isExpiredOrRevoked){
     expiredText.textContent='Подписка истекла или снята. Режим только для просмотра.';
     expiredBanner.style.display='block';
   }else{
     expiredBanner.style.display='none';
   }
   
-  // НОВИЧКИ БЕЗ ПОДПИСКИ И БЕЗ ЛИСТОВ → экран блокировки
-  if(!userHasSubscription && !userSubscriptionExpired && sheetsCache.length === 0 && !(userData&&userData.email===ADMIN_EMAIL)){
-    document.getElementById('blockedWorkspace').style.display='block';
-    document.getElementById('emptyWorkspace').style.display='none';
-    document.getElementById('workspaceContent').style.display='none';
+  // НОВИЧКИ без подписки и без листов → экран блокировки
+  if(!isAdmin && !hasActiveSub && !hadSubscription && sheetsCache.length === 0){
+    blockedEl.style.display='block';
+    emptyEl.style.display='none';
+    contentEl.style.display='none';
     return;
   }
   
-  // ЕСТЬ ЛИСТЫ → показываем контент (даже если подписка истекла/снята)
-  if(sheetsCache.length>0){
-    document.getElementById('blockedWorkspace').style.display='none';
-    document.getElementById('emptyWorkspace').style.display='none';
-    document.getElementById('workspaceContent').style.display='block';
+  // ЕСТЬ ЛИСТЫ → показываем контент (независимо от статуса подписки)
+  if(sheetsCache.length > 0){
+    blockedEl.style.display='none';
+    emptyEl.style.display='none';
+    contentEl.style.display='block';
     attachItemsListener();
     render();
     updateWorkspaceButtons();
-  }else{
-    // Нет листов и не новичок (была подписка) → пустой экран
-    document.getElementById('blockedWorkspace').style.display='none';
-    document.getElementById('emptyWorkspace').style.display='block';
-    document.getElementById('workspaceContent').style.display='none';
-  }
-}
-  
-  // Блокируем доступ ТОЛЬКО если никогда не было подписки И не админ
-  if(!userHasSubscription && !userSubscriptionExpired && !(userData&&userData.email===ADMIN_EMAIL)){
-    document.getElementById('blockedWorkspace').style.display='block';
-    document.getElementById('emptyWorkspace').style.display='none';
-    document.getElementById('workspaceContent').style.display='none';
     return;
   }
   
-  // Если есть листы — показываем контент (даже если подписка истекла или снята)
-  if(sheetsCache.length>0){
-    document.getElementById('blockedWorkspace').style.display='none';
-    document.getElementById('emptyWorkspace').style.display='none';
-    document.getElementById('workspaceContent').style.display='block';
-    attachItemsListener();
-    render();
-    updateWorkspaceButtons();
-  }else{
-    // Нет листов — показываем пустой экран
-    document.getElementById('blockedWorkspace').style.display='none';
-    document.getElementById('emptyWorkspace').style.display='block';
-    document.getElementById('workspaceContent').style.display='none';
+  // Нет листов, но была подписка (или активна) → пустой экран с кнопкой создания
+  if(!isAdmin && !hasActiveSub && hadSubscription){
+    blockedEl.style.display='none';
+    emptyEl.style.display='block';
+    contentEl.style.display='none';
+    return;
   }
+  
+  // Активная подписка, нет листов → пустой экран
+  blockedEl.style.display='none';
+  emptyEl.style.display='block';
+  contentEl.style.display='none';
 }
-
 function updateWorkspaceButtons(){
   const newSheetBtn=document.getElementById('newSheetBtn'),addItemBtn=document.getElementById('addItemBtn');
-  // Блокируем добавление если: подписка истекла ИЛИ нет подписки но есть листы (бывалый)
-  const isAddingBlocked = userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0);
+  const isAdmin = userData && userData.email === ADMIN_EMAIL;
+  const hasActiveSub = userHasSubscription && !userSubscriptionExpired;
+  
+  // Блокируем добавление только если нет активной подписки и не админ
+  const isAddingBlocked = !isAdmin && !hasActiveSub;
   
   if(isAddingBlocked){
     newSheetBtn.textContent='🔒 Подписка истекла';
@@ -1324,13 +1320,14 @@ async function changeUserPlan(userId){
   const now=Date.now();
   const expiry=CalendarEngine.addCalendarDays(now,SUB_PERIOD_DAYS);
   
-  // При снятии подписки НЕ сбрасываем usedItemsCount и НЕ удаляем планStartDate
+  // При снятии подписки сохраняем planStartDate — это маркер "бывалого" пользователя
+  const existingStartDate = user.planStartDate || now;
   const payload=np==='none'
-    ?{plan:null,planExpiry:null,cycleStart:null}
+    ?{plan:null,planExpiry:null,cycleStart:null,planStartDate:existingStartDate}
     :{plan:np,planStartDate:now,planExpiry:expiry,cycleStart:now};
     
   await db.collection('users').doc(userId).update(payload);
-  showToast('Тариф назначен до '+CalendarEngine.formatDate(expiry),'success');
+  showToast(np==='none'?'Подписка снята':'Тариф назначен до '+CalendarEngine.formatDate(expiry),'success');
   await loadAdminData();renderUsersTable();renderAdminDashboard();
 }
 
