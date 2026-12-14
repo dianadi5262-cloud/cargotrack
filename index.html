@@ -74,6 +74,15 @@ body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fa;col
 .modal-box p{color:#6b7280;margin-bottom:24px;font-size:14px;line-height:1.5}
 .modal-box .modal-buttons{display:flex;gap:10px;justify-content:center}
 .modal-box .modal-buttons button{flex:1}
+
+.mini-chat-modal{position:fixed;bottom:90px;right:20px;width:340px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 16px 36px rgba(0,0,0,0.18);display:none;flex-direction:column;overflow:hidden;z-index:260}
+.mini-chat-modal.active{display:flex}
+.mini-chat-header{background:#1f2937;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+.mini-chat-close{background:none;border:none;color:#fff;font-size:18px;padding:0 4px}
+.mini-chat-body{padding:16px;background:#f9fafb;display:flex;flex-direction:column;gap:12px}
+.mini-chat-msg{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;font-size:13px;color:#374151;line-height:1.45}
+.mini-chat-footer{padding:12px 16px;background:#fff;border-top:1px solid #e5e7eb;display:flex;gap:8px}
+
 .btn-google{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#374151}
 .btn-google:hover{background:#f9fafb}
 .app-layout{display:none;min-height:100vh}
@@ -262,7 +271,7 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 .blocked-workspace .icon{font-size:48px;margin-bottom:12px}
 .blocked-workspace h3{font-size:20px;margin-bottom:8px}
 .blocked-workspace p{color:#6b7280;margin-bottom:20px}
-.chat-widget{position:fixed;bottom:20px;right:20px;z-index:100}
+.chat-widget{position:fixed;bottom:20px;right:20px;z-index:250}
 .chat-widget-btn{width:56px;height:56px;border-radius:50%;background:#3b82f6;color:#fff;border:none;font-size:24px;box-shadow:0 4px 12px rgba(59,130,246,0.4);transition:0.2s}
 .chat-widget-btn:hover{transform:scale(1.05);background:#2563eb}
 @media(max-width:768px){.sidebar{width:0;overflow:hidden;transition:0.3s}.sidebar.open{width:240px}.main-content{margin-left:0}.mobile-menu-btn{display:block!important}.container{margin:10px auto;padding:0 8px}.card{padding:12px;margin-bottom:12px}input,select,button{padding:12px;font-size:16px}.calc-grid{grid-template-columns:1fr 1fr}.admin-stats{grid-template-columns:1fr 1fr}.pricing-grid{grid-template-columns:1fr}.landing-hero h1{font-size:24px}.landing-hero p{font-size:15px}.feature-grid{grid-template-columns:1fr}.how-it-works{padding:24px}.step{flex-direction:column;align-items:flex-start;gap:8px}}
@@ -298,12 +307,25 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 
 <div class="chat-widget" id="chatWidget"><button class="chat-widget-btn" onclick="handleChatWidgetClick()">💬</button></div>
 
+<div class="mini-chat-modal" id="guestChatModal">
+  <div class="mini-chat-header">
+    <span>💬 Чат поддержки</span>
+    <button class="mini-chat-close" onclick="closeGuestChat()">✕</button>
+  </div>
+  <div class="mini-chat-body">
+    <div class="mini-chat-msg">Авторизуйтесь, чтобы писать сообщения в чат поддержки.</div>
+  </div>
+  <div class="mini-chat-footer">
+    <button class="btn-google" onclick="closeGuestChat();openAuthModal()">Авторизоваться</button>
+  </div>
+</div>
+
 <div class="modal-overlay" id="guestAuthModal">
   <div class="modal-box">
     <button class="modal-close" onclick="closeGuestAuth()">✕</button>
-    <div style="font-size:48px;margin-bottom:12px">🔒</div>
-    <h3>Авторизируйтесь, чтобы задать вопросы</h3>
-    <p>Для отправки сообщения необходимо войти в аккаунт.</p>
+    <div style="font-size:48px;margin-bottom:12px">👤</div>
+    <h3>Вход в CargoTrack</h3>
+    <p>Войдите через Google-аккаунт для доступа к личному кабинету и сервисам.</p>
     <div class="modal-buttons">
       <button class="btn-google" onclick="loginWithGoogle()" style="flex:1">Войти через Google</button>
       <button class="ghost" onclick="closeGuestAuth()" style="flex:1">Отмена</button>
@@ -436,12 +458,7 @@ const SUB_PERIOD_DAYS=30;
 
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-// ===== КАЛЕНДАРЬ (ТОЧНЫЙ ОТСЧЁТ 30 ДНЕЙ ОТ ДАТЫ НАЗНАЧЕНИЯ/ОПЛАТЫ) =====
 const CalendarEngine={
-  todayStart(ts=Date.now()){
-    const d=new Date(ts);
-    return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
-  },
   addCalendarDays(startTs,days=SUB_PERIOD_DAYS){
     const d=new Date(startTs);
     return new Date(d.getFullYear(),d.getMonth(),d.getDate()+days,d.getHours(),d.getMinutes(),d.getSeconds()).getTime();
@@ -449,9 +466,6 @@ const CalendarEngine={
   formatDate(ts){
     if(!ts)return '—';
     return new Date(ts).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'});
-  },
-  diffDays(fromTs,toTs){
-    return Math.round((this.todayStart(toTs)-this.todayStart(fromTs))/DAY_MS);
   }
 };
 
@@ -471,13 +485,10 @@ function computeSubscriptionState(data){
   const plan=data?.plan||null;
   const start=data?.planStartDate||(data?.planExpiry?CalendarEngine.addCalendarDays(data.planExpiry,-SUB_PERIOD_DAYS):null);
   const expiry=data?.planExpiry||(start?CalendarEngine.addCalendarDays(start,SUB_PERIOD_DAYS):null);
-  const elapsedDays=start?Math.max(0,CalendarEngine.diffDays(start,now)):0;
-  const remainingDays=expiry?Math.max(0,CalendarEngine.diffDays(now,expiry)):0;
   const expired=Boolean(plan && expiry && now>=expiry);
-  return {plan,start,expiry,elapsedDays,remainingDays,expired};
+  return {plan,start,expiry,expired};
 }
 
-// ===== АВТОРИЗАЦИЯ =====
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
 
 auth.onAuthStateChanged(async(user)=>{
@@ -497,7 +508,7 @@ auth.onAuthStateChanged(async(user)=>{
       await db.collection('users').doc(user.uid).set({
         name:user.displayName||user.email?.split('@')[0]||'Пользователь',
         email:user.email||'',plan:null,createdAt:Date.now(),status:'active',
-        planExpiry:null,planStartDate:null,cycleStart:null
+        planExpiry:null,planStartDate:null,cycleStart:null,usedItemsCount:0
       });
       userDoc=await db.collection('users').doc(user.uid).get();
     }
@@ -523,6 +534,7 @@ function applyUserData(){
   userPlanStartDate=sub.start;
   userPlanExpiryDate=sub.expiry;
   userSubscriptionExpired=sub.expired;
+  if(typeof userData.usedItemsCount==='number')allUserItemsCount=userData.usedItemsCount;
   updateHeaderButton();
 }
 
@@ -540,6 +552,7 @@ function showApp(){
   document.getElementById('appLayout').classList.add('active');
   document.getElementById('sidebar').style.display='flex';
   document.getElementById('chatWidget').style.display='none';
+  closeGuestChat();
   
   document.getElementById('profileName').value=userName;
   document.getElementById('profileEmail').value=userEmail;
@@ -563,6 +576,8 @@ function updateHeaderButton(){
 function handleLogoClick(){if(currentUser&&userData)showSection('profile');else showLanding()}
 function openAuthModal(){document.getElementById('guestAuthModal').classList.add('active')}
 function closeGuestAuth(){document.getElementById('guestAuthModal').classList.remove('active')}
+function openGuestChat(){document.getElementById('guestChatModal').classList.add('active')}
+function closeGuestChat(){document.getElementById('guestChatModal').classList.remove('active')}
 
 async function loginWithGoogle(){
   try{
@@ -593,12 +608,11 @@ function fallbackCopy(text,label){
 }
 function copyProfileId(){copyText(document.getElementById('profileId').value,'ID скопирован')}
 
-// ===== НАВИГАЦИЯ =====
 function buildSidebar(){
   const nav=document.getElementById('sidebarNav');
   let html='<li onclick="showSection(\'profile\')" id="navProfile">👤 Личный кабинет</li>';
   if(userData&&userData.email===ADMIN_EMAIL){
-    html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">💼 Рабочая среда</li><li onclick="showSection(\'admin\')" id="navAdmin">🔧 Админ-панель</li><li onclick="showSection(\'chat\')" id="navChat">💬 Поддержка</li>';
+    html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">💼 Рабочая среда</li><li onclick="showSection(\'admin\')" id="navAdmin">🔧 Админ-панель</li>';
   }else if(userHasSubscription){
     const wsLabel=userSubscriptionExpired?'👁️ Рабочая среда (просмотр)':'💼 Рабочая среда';
     html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">'+wsLabel+'</li><li onclick="showSection(\'subscriptions\')" id="navSubscriptions">💳 Подписки</li><li onclick="showSection(\'chat\')" id="navChat">💬 Поддержка</li><li onclick="showSection(\'feedback\')" id="navFeedback">💡 Обратная связь</li>';
@@ -650,12 +664,7 @@ function updateProfileDisplay(){
 
 function saveProfileName(){if(!currentUser)return;const n=document.getElementById('profileName').value.trim();if(!n)return showToast('Введите имя','error');db.collection('users').doc(currentUser.uid).update({name:n});userData.name=n;userName=n;updateHeaderTitle();document.getElementById('userNameDisplay').textContent=userName;updateHeaderButton();showToast('Имя сохранено','success')}
 
-// ===== РАБОЧАЯ СРЕДА И СЧЁТЧИК ТОВАРОВ =====
 function setSync(state){const el=document.getElementById('syncIndicator');if(state==='online'){el.textContent='🟢 Синхронизировано';el.className='sync-indicator online'}if(state==='syncing'){el.textContent='🟡 Сохранение...';el.className='sync-indicator syncing'}if(state==='offline'){el.textContent='🔴 Офлайн';el.className='sync-indicator offline'}}
-
-function getEffectiveCycleStart(){
-  return userData?.cycleStart || userPlanStartDate || 0;
-}
 
 function attachSheetsListener(){
   if(!currentUser)return;
@@ -673,34 +682,26 @@ function attachSheetsListener(){
 }
 
 async function recalculateAllUserSheetsItems(){
-  if(!sheetsCache.length){allUserItemsCount=0;sheetItemCounts={};updatePlanDisplay();updateSubscriptionsDisplay();return}
-  const cycleStart=getEffectiveCycleStart();
+  if(!currentUser)return;
+  if(!sheetsCache.length){
+    allUserItemsCount=0;sheetItemCounts={};
+    updatePlanDisplay();updateSubscriptionsDisplay();
+    return;
+  }
   const counts={};
   let total=0;
   await Promise.all(sheetsCache.map(async s=>{
     try{
       const snap=await db.collection('sheets').doc(s.id).collection('items').get();
-      let c=0;
-      snap.forEach(d=>{
-        const createdAt=d.data().createdAt||0;
-        if(!cycleStart||createdAt>=cycleStart)c++;
-      });
+      const c=snap.size;
       counts[s.id]=c;
       total+=c;
-    }catch(_){counts[s.id]=0}
+    }catch(_){counts[s.id]=sheetItemCounts[s.id]||0;total+=counts[s.id]}
   }));
   sheetItemCounts=counts;
   allUserItemsCount=total;
-  updatePlanDisplay();
-  updateSubscriptionsDisplay();
-}
-
-function syncCounterFromActiveSheet(){
-  if(!activeSheetId)return;
-  const cycleStart=getEffectiveCycleStart();
-  const activeCount=itemsCache.filter(i=>!cycleStart||(i.createdAt||0)>=cycleStart).length;
-  sheetItemCounts[activeSheetId]=activeCount;
-  allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
+  if(userData)userData.usedItemsCount=total;
+  db.collection('users').doc(currentUser.uid).update({usedItemsCount:total}).catch(()=>{});
   updatePlanDisplay();
   updateSubscriptionsDisplay();
 }
@@ -710,8 +711,10 @@ function attachItemsListener(){
   if(!activeSheetId||!currentUser){itemsCache=[];render();return}
   itemsUnsub=db.collection('sheets').doc(activeSheetId).collection('items').orderBy('createdAt','desc').onSnapshot(snap=>{
     itemsCache=snap.docs.map(d=>({id:d.id,...d.data()}));
-    syncCounterFromActiveSheet();
-    setSync('online');render();
+    sheetItemCounts[activeSheetId]=itemsCache.length;
+    allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
+    if(userData)userData.usedItemsCount=allUserItemsCount;
+    setSync('online');render();updatePlanDisplay();updateSubscriptionsDisplay();
   },err=>{console.error(err);setSync('offline')});
   db.collection('sheets').doc(activeSheetId).onSnapshot(doc=>{
     if(doc.exists){
@@ -791,7 +794,6 @@ function enableDragAndDrop(){
 }
 function getDragAfterElement(container,x){const els=[...container.querySelectorAll('.sheet-tab:not(.dragging)')];return els.reduce((closest,child)=>{const box=child.getBoundingClientRect(),offset=x-box.left-box.width/2;if(offset<0&&offset>closest.offset)return{offset,element:child};else return closest},{offset:Number.NEGATIVE_INFINITY}).element}
 
-// ===== ФОТО =====
 function initPhotoUpload(){
   const fileInput=document.getElementById('photoFileInput');
   async function compressAndSave(file,id){
@@ -875,8 +877,13 @@ async function addItem(){
   const newItem={name:nm,params:pr,price,comm,track:'',photoBase64:null,stOrdered:false,stWarehouse:false,stHome:false,createdAt:now};
   document.getElementById('addParams').value='';
   document.getElementById('addPrice').value='';
-  await db.collection('sheets').doc(s.id).collection('items').add(newItem);
-  await recalculateAllUserSheetsItems();
+  const docRef=await db.collection('sheets').doc(s.id).collection('items').add(newItem);
+  itemsCache.unshift({id:docRef.id,...newItem});
+  sheetItemCounts[s.id]=(sheetItemCounts[s.id]||0)+1;
+  allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
+  if(userData)userData.usedItemsCount=allUserItemsCount;
+  renderTable();renderTotals();updatePlanDisplay();updateSubscriptionsDisplay();
+  db.collection('users').doc(currentUser.uid).update({usedItemsCount:allUserItemsCount}).catch(()=>{});
 }
 
 function showLimitModal(){const modal=document.getElementById('limitModal'),text=document.getElementById('limitModalText'),buttons=document.getElementById('limitModalButtons');const limit=PLAN_LIMITS[userPlan]||0;text.textContent='Вы достигли лимита '+limit+' товаров за текущий период по тарифу «'+PLAN_NAMES[userPlan]+'».';let btnHtml='';if(userPlan==='start')btnHtml='<button class="primary big" onclick="closeLimitModal();showSection(\'subscriptions\')">Перейти на Оптимальный</button>';else if(userPlan==='optimal')btnHtml='<button class="primary big" onclick="closeLimitModal();showSection(\'subscriptions\')">Перейти на Масштаб</button>';else btnHtml='<button class="ghost big" onclick="closeLimitModal();showSection(\'chat\')">Обратиться в поддержку</button>';buttons.innerHTML=btnHtml;modal.classList.add('active')}
@@ -886,7 +893,12 @@ async function deleteItem(id){
   const s=getCurrentSheet();if(!s)return;if(!confirm('Удалить?'))return;
   setSync('syncing');
   await db.collection('sheets').doc(s.id).collection('items').doc(id).delete();
-  await recalculateAllUserSheetsItems();
+  itemsCache=itemsCache.filter(i=>i.id!==id);
+  sheetItemCounts[s.id]=Math.max(0,(sheetItemCounts[s.id]||1)-1);
+  allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
+  if(userData)userData.usedItemsCount=allUserItemsCount;
+  renderTable();renderTotals();updatePlanDisplay();updateSubscriptionsDisplay();
+  db.collection('users').doc(currentUser.uid).update({usedItemsCount:allUserItemsCount}).catch(()=>{});
 }
 function openTrackModal(id){editingTrackId=id;const it=itemsCache.find(i=>i.id===id);document.getElementById('trackInput').value=it.track||'';document.getElementById('trackModal').classList.add('active')}
 async function saveTrack(){const s=getCurrentSheet();if(!s)return;setSync('syncing');await db.collection('sheets').doc(s.id).collection('items').doc(editingTrackId).update({track:document.getElementById('trackInput').value.trim()});closeModal('trackModal')}
@@ -895,7 +907,6 @@ function openSettings(){const s=getCurrentSheet();if(!s)return;document.getEleme
 async function saveSettings(){const s=getCurrentSheet();if(!s)return;setSync('syncing');await db.collection('sheets').doc(s.id).update({rate:parseFloat(document.getElementById('setRate').value),comm:parseFloat(document.getElementById('setComm').value),members:document.getElementById('setMembers').value.split(',').map(x=>x.trim()).filter(Boolean)});closeModal('settingsModal')}
 function resetFilters(){activeNameFilter='';document.getElementById('scannerInput').value='';document.getElementById('filterStatus').value='all';renderTable()}
 
-// ===== ПЛАНЫ =====
 function updatePlanDisplay(){
   const cycleItems=getMonthlyItemCount();
   document.getElementById('monthlyItemCount').textContent=cycleItems;
@@ -942,14 +953,17 @@ function selectPlan(plan){
   showToast('Оплата временно недоступна. Обратитесь в поддержку.','info');
 }
 
-// ===== ЧАТ ПОДДЕРЖКИ =====
 function updateSupportSLA(){
   const badge=document.getElementById('chatSlaBadge'),text=document.getElementById('chatSlaText');
-  if(userData&&userData.email===ADMIN_EMAIL){badge.className='sla-badge standard';text.innerHTML='🔧 Режим администратора'}
-  else if(userPlan==='scale'&&!userSubscriptionExpired){badge.className='sla-badge priority';text.innerHTML='⚡ Приоритетная поддержка — ответ в течение 6 часов'}
+  if(userPlan==='scale'&&!userSubscriptionExpired){badge.className='sla-badge priority';text.innerHTML='⚡ Приоритетная поддержка — ответ в течение 6 часов'}
   else{badge.className='sla-badge standard';text.innerHTML='⏱️ Среднее время ответа: 12 часов'}
 }
-function handleChatWidgetClick(){if(!currentUser)openAuthModal();else showSection('chat')}
+function handleChatWidgetClick(){
+  if(!currentUser){
+    const modal=document.getElementById('guestChatModal');
+    modal.classList.toggle('active');
+  }else showSection('chat');
+}
 
 function attachUserChatListener(){
   if(userChatUnsub){userChatUnsub();userChatUnsub=null}
@@ -973,7 +987,7 @@ function renderUserChatMessages(){
 }
 
 async function sendUserMessage(){
-  if(!currentUser){openAuthModal();return}
+  if(!currentUser){openGuestChat();return}
   const input=document.getElementById('userChatInput');
   const text=input?.value?.trim();
   if(!text)return;
@@ -985,7 +999,6 @@ async function sendUserMessage(){
 
 function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 
-// ===== ОБРАТНАЯ СВЯЗЬ =====
 function updateFeedbackAccess(){const noAccess=document.getElementById('feedbackNoAccess'),content=document.getElementById('feedbackContent');if(!currentUser){noAccess.style.display='block';content.style.display='none'}else{noAccess.style.display='none';content.style.display='block';document.getElementById('feedbackEmail').value=FEEDBACK_EMAIL}}
 async function sendFeedback(){
   const name=document.getElementById('feedbackName').value.trim(),category=document.getElementById('feedbackCategory').value,message=document.getElementById('feedbackMessage').value.trim(),statusEl=document.getElementById('feedbackStatus'),btn=document.getElementById('feedbackSubmitBtn');
@@ -996,7 +1009,6 @@ async function sendFeedback(){
   finally{btn.disabled=false;btn.textContent='Отправить идею';setTimeout(()=>{statusEl.className='feedback-status';statusEl.textContent=''},5000)}
 }
 
-// ===== СКАНЕР =====
 document.getElementById('scannerInput').addEventListener('keydown',function(e){
   if(e.key!=='Enter')return;e.preventDefault();const rawVal=this.value.trim();if(!rawVal)return;const sheet=getCurrentSheet();if(!sheet)return;const cleanInput=cleanStr(rawVal);
   const isFourDigits=/^\d{4}$/.test(rawVal),isLongTrack=/[a-zA-Zа-яА-ЯёЁ]/.test(rawVal)&&rawVal.length>4,isName=!/^\d+$/.test(rawVal);let item=null;
@@ -1013,7 +1025,6 @@ document.getElementById('scannerInput').addEventListener('keydown',function(e){
   db.collection('sheets').doc(sheet.id).collection('items').doc(item.id).update({stWarehouse:nw,stHome:nh}).catch(err=>console.error(err));
 });
 
-// ===== ОТЧЁТЫ =====
 function openClientReport(){
   const s=getCurrentSheet();if(!s)return;const m=document.getElementById('summaryMember').value;const members=m==='all'?s.members:[m];
   let h='<div style="text-align:center;margin-bottom:15px"><h2 style="margin:0;font-size:20px">📦 Отчёт по товарам</h2><p style="color:#6b7280;margin:6px 0 0;font-size:14px">'+s.name+' • Курс: 1 ¥ = '+s.rate+' ₽</p></div>';
@@ -1034,7 +1045,6 @@ function downloadPDF(){const c=document.getElementById('printArea').innerHTML,s=
 function closeModal(id){document.getElementById(id).classList.remove('active')}
 function showToast(msg,type='info'){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000)}
 
-// ===== АДМИН =====
 function attachAdminChatsListener(){
   if(adminChatsUnsub){adminChatsUnsub();adminChatsUnsub=null}
   adminChatsUnsub=db.collection('chats').onSnapshot(snap=>{
@@ -1086,14 +1096,13 @@ async function loadAdminData(){
     await Promise.all(allUsers.map(async u=>{
       const uSheets=sheetsByUser[u.id]||[];
       const sub=computeSubscriptionState(u);
-      const cycleStart=u.cycleStart||sub.start||0;
       let used=0;
       const sheetItemsMap={};
       await Promise.all(uSheets.map(async s=>{
         const snap=await db.collection('sheets').doc(s.id).collection('items').get();
         const items=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
         sheetItemsMap[s.id]=items;
-        items.forEach(it=>{if(!cycleStart||(it.createdAt||0)>=cycleStart)used++});
+        used+=items.length;
       }));
       const limit=u.email===ADMIN_EMAIL?null:(sub.plan?PLAN_LIMITS[sub.plan]:0);
       adminUserStats[u.id]={sheets:uSheets,sheetItemsMap,used,limit,remaining:limit===null?null:Math.max(0,limit-used),sub};
@@ -1125,7 +1134,7 @@ function renderUsersTable(){
     if(u.email===ADMIN_EMAIL){planLabel='Админ';planClass='admin'}
     else if(!sub.plan){planLabel='Без подписки';planClass='none'}
     else{planLabel=(PLAN_NAMES[sub.plan]||sub.plan)+(sub.expired?' (истекла)':'');planClass=sub.plan}
-    const periodInfo=sub.plan&&u.email!==ADMIN_EMAIL?`<div style="font-size:11px;color:#6b7280;margin-top:2px">до ${CalendarEngine.formatDate(sub.expiry)} (прошло ${sub.elapsedDays} из 30 дн.)</div>`:'';
+    const periodInfo=sub.plan&&u.email!==ADMIN_EMAIL?`<div style="font-size:11px;color:#6b7280;margin-top:2px">до ${CalendarEngine.formatDate(sub.expiry)}</div>`:'';
     const itemsInfo=u.email===ADMIN_EMAIL?'∞':`${st.used} / ост. ${st.remaining} / ${st.limit}`;
     return `<tr>
       <td><code>#CT-${u.id.slice(0,8).toUpperCase()}</code></td>
@@ -1167,7 +1176,7 @@ function filterUsers(){renderUsersTable()}
 
 async function changeUserPlan(userId){
   const user=allUsers.find(u=>u.id===userId);if(!user)return;
-  const choice=prompt('Назначить тариф на 30 дней (сброс цикла и остатка):\nstart (50), optimal (250), scale (1000), none (снять)',user.plan||'start');
+  const choice=prompt('Назначить тариф на 30 дней:\nstart (50), optimal (250), scale (1000), none (снять)',user.plan||'start');
   if(!choice)return;
   const np=choice.trim().toLowerCase();
   if(!['start','optimal','scale','none'].includes(np)){showToast('Неверный тариф','error');return}
