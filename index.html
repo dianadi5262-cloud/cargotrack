@@ -612,8 +612,9 @@ function buildSidebar(){
   if(userData&&userData.email===ADMIN_EMAIL){
     html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">💼 Рабочая среда</li><li onclick="showSection(\'admin\')" id="navAdmin">🔧 Админ-панель</li>';
   }else{
-    // Рабочая среда всегда есть, если пользователь авторизован
-    const wsLabel=userSubscriptionExpired||(!userHasSubscription&&sheetsCache.length>0)?'👁️ Рабочая среда (просмотр)':'💼 Рабочая среда';
+    const hasSheets = sheetsCache.length > 0;
+    const isExpiredOrNoSub = userSubscriptionExpired || (!userHasSubscription && hasSheets);
+    const wsLabel = isExpiredOrNoSub ? '👁️ Рабочая среда (просмотр)' : '💼 Рабочая среда';
     html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">'+wsLabel+'</li>';
     
     if(userHasSubscription){
@@ -738,13 +739,37 @@ function getMonthlyItemCount(){return allUserItemsCount}
 function renderWorkspace(){
   const expiredBanner=document.getElementById('expiredBanner'),expiredText=document.getElementById('expiredBannerText');
   
-  // Показываем баннер истекшей подписки (но НЕ блокируем просмотр)
-  if(userSubscriptionExpired&&userPlanExpiryDate){
-    expiredText.textContent='Подписка действовала до '+CalendarEngine.formatDate(userPlanExpiryDate)+'. Режим только для просмотра.';
+  // Баннер истекшей/снятой подписки
+  if(userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0)){
+    expiredText.textContent='Подписка истекла или снята. Режим только для просмотра.';
     expiredBanner.style.display='block';
   }else{
     expiredBanner.style.display='none';
   }
+  
+  // НОВИЧКИ БЕЗ ПОДПИСКИ И БЕЗ ЛИСТОВ → экран блокировки
+  if(!userHasSubscription && !userSubscriptionExpired && sheetsCache.length === 0 && !(userData&&userData.email===ADMIN_EMAIL)){
+    document.getElementById('blockedWorkspace').style.display='block';
+    document.getElementById('emptyWorkspace').style.display='none';
+    document.getElementById('workspaceContent').style.display='none';
+    return;
+  }
+  
+  // ЕСТЬ ЛИСТЫ → показываем контент (даже если подписка истекла/снята)
+  if(sheetsCache.length>0){
+    document.getElementById('blockedWorkspace').style.display='none';
+    document.getElementById('emptyWorkspace').style.display='none';
+    document.getElementById('workspaceContent').style.display='block';
+    attachItemsListener();
+    render();
+    updateWorkspaceButtons();
+  }else{
+    // Нет листов и не новичок (была подписка) → пустой экран
+    document.getElementById('blockedWorkspace').style.display='none';
+    document.getElementById('emptyWorkspace').style.display='block';
+    document.getElementById('workspaceContent').style.display='none';
+  }
+}
   
   // Блокируем доступ ТОЛЬКО если никогда не было подписки И не админ
   if(!userHasSubscription && !userSubscriptionExpired && !(userData&&userData.email===ADMIN_EMAIL)){
@@ -772,9 +797,10 @@ function renderWorkspace(){
 
 function updateWorkspaceButtons(){
   const newSheetBtn=document.getElementById('newSheetBtn'),addItemBtn=document.getElementById('addItemBtn');
-  const isBlocked = userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0);
+  // Блокируем добавление если: подписка истекла ИЛИ нет подписки но есть листы (бывалый)
+  const isAddingBlocked = userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0);
   
-  if(isBlocked){
+  if(isAddingBlocked){
     newSheetBtn.textContent='🔒 Подписка истекла';
     newSheetBtn.disabled=true;
     newSheetBtn.style.background='#9ca3af';
