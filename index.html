@@ -404,7 +404,6 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
       <div class="admin-tabs">
         <div class="admin-tab active" onclick="showAdminTab('dashboard',this)">📊 Дашборд</div>
         <div class="admin-tab" onclick="showAdminTab('users',this)">👥 Пользователи</div>
-        <div class="admin-tab" onclick="showAdminTab('tickets',this)">🎫 Тикеты</div>
         <div class="admin-tab" onclick="showAdminTab('chats',this)">💬 Чаты</div>
       </div>
       <div class="admin-section active" id="adminDashboard"><div class="admin-stats">
@@ -419,7 +418,6 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
         <div class="search-bar"><input type="text" id="userSearch" placeholder="Поиск по ID, имени или email..." oninput="filterUsers()"></div>
         <div class="table-wrap"><table><thead><tr><th>ID</th><th>Имя</th><th>Email</th><th>Тариф / Дата оконч.</th><th>Товары (исп. / ост. / лимит)</th><th>Действия</th></tr></thead><tbody id="usersTableBody"></tbody></table></div>
       </div></div>
-      <div class="admin-section" id="adminTickets"><div class="card"><h3>Обращения в поддержку</h3><div class="row" style="margin:12px 0"><select id="ticketFilter" onchange="renderTickets()"><option value="all">Все</option><option value="new">Новые</option><option value="progress">В работе</option><option value="done">Решено</option></select></div><div id="ticketsList"></div></div></div>
       <div class="admin-section" id="adminChats"><div class="card"><h3>Диалоги с пользователями</h3><div style="display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:12px"><div id="chatDialogsList" style="max-height:520px;overflow-y:auto"></div><div id="chatWindowArea"><div style="text-align:center;padding:40px;color:#6b7280"><div style="font-size:40px">💬</div><div>Выберите диалог слева</div></div></div></div></div></div>
     </div></div>
   </div>
@@ -744,8 +742,25 @@ function renderWorkspace(){
 
 function updateWorkspaceButtons(){
   const newSheetBtn=document.getElementById('newSheetBtn'),addItemBtn=document.getElementById('addItemBtn');
-  if(userSubscriptionExpired){newSheetBtn.textContent='🔒 Подписка истекла';newSheetBtn.disabled=true;newSheetBtn.style.background='#9ca3af';addItemBtn.textContent='🔒 Добавление недоступно';addItemBtn.disabled=true;addItemBtn.style.background='#9ca3af'}
-  else{newSheetBtn.textContent='+ Новый лист';newSheetBtn.disabled=false;newSheetBtn.style.background='';newSheetBtn.onclick=openNewSheetModal;addItemBtn.textContent='Добавить';addItemBtn.disabled=false;addItemBtn.style.background='';addItemBtn.onclick=addItem}
+  if(userSubscriptionExpired){
+    newSheetBtn.textContent='🔒 Подписка истекла';
+    newSheetBtn.disabled=true;
+    newSheetBtn.style.background='#9ca3af';
+    newSheetBtn.onclick=()=>showExpiredNotice('создавать новые листы');
+    addItemBtn.textContent='🔒 Добавление недоступно';
+    addItemBtn.disabled=true;
+    addItemBtn.style.background='#9ca3af';
+    addItemBtn.onclick=()=>showExpiredNotice('добавлять товары');
+  }else{
+    newSheetBtn.textContent='+ Новый лист';
+    newSheetBtn.disabled=false;
+    newSheetBtn.style.background='';
+    newSheetBtn.onclick=openNewSheetModal;
+    addItemBtn.textContent='Добавить';
+    addItemBtn.disabled=false;
+    addItemBtn.style.background='';
+    addItemBtn.onclick=addItem;
+  }
 }
 
 function showExpiredNotice(action){showToast('Подписка истекла. '+action+' нельзя.','error')}
@@ -882,7 +897,10 @@ async function addItem(){
   document.getElementById('addPrice').value='';
   try{
     const docRef=await db.collection('sheets').doc(s.id).collection('items').add(newItem);
-    itemsCache.unshift({id:docRef.id,...newItem});
+    // Проверяем, нет ли уже такого товара (защита от дублей при onSnapshot)
+    if(!itemsCache.find(i=>i.id===docRef.id)){
+      itemsCache.unshift({id:docRef.id,...newItem});
+    }
     sheetItemCounts[s.id]=(sheetItemCounts[s.id]||0)+1;
     allUserItemsCount=Object.values(sheetItemCounts).reduce((sum,v)=>sum+(Number(v)||0),0);
     if(userData)userData.usedItemsCount=allUserItemsCount;
@@ -1082,11 +1100,10 @@ function showAdminTab(tab,el){
   document.querySelectorAll('.admin-tab').forEach(t=>t.classList.remove('active'));
   document.querySelectorAll('.admin-section').forEach(s=>s.classList.remove('active'));
   if(el)el.classList.add('active');
-  const map={dashboard:'adminDashboard',users:'adminUsers',tickets:'adminTickets',chats:'adminChats'};
+  const map={dashboard:'adminDashboard',users:'adminUsers',chats:'adminChats'};
   document.getElementById(map[tab]).classList.add('active');
   if(tab==='dashboard')renderAdminDashboard();
   if(tab==='users')renderUsersTable();
-  if(tab==='tickets')renderTickets();
   if(tab==='chats'){renderAdminChats();if(currentChatUserId)openAdminChat(currentChatUserId)}
 }
 
@@ -1114,14 +1131,19 @@ async function loadAdminData(){
       const sub=computeSubscriptionState(u);
       let used=0;
       const sheetItemsMap={};
+      const sheetCalcMap={};
       await Promise.all(uSheets.map(async s=>{
-        const snap=await db.collection('sheets').doc(s.id).collection('items').get();
-        const items=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+        const [itemsSnap,docSnap]=await Promise.all([
+          db.collection('sheets').doc(s.id).collection('items').get(),
+          db.collection('sheets').doc(s.id).get()
+        ]);
+        const items=itemsSnap.docs.map(doc=>({id:doc.id,...doc.data()}));
         sheetItemsMap[s.id]=items;
+        sheetCalcMap[s.id]=docSnap.exists?(docSnap.data().calc||{}):{};
         used+=items.length;
       }));
       const limit=u.email===ADMIN_EMAIL?null:(sub.plan?PLAN_LIMITS[sub.plan]:0);
-      adminUserStats[u.id]={sheets:uSheets,sheetItemsMap,used,limit,remaining:limit===null?null:Math.max(0,limit-used),sub};
+      adminUserStats[u.id]={sheets:uSheets,sheetItemsMap,sheetCalcMap,used,limit,remaining:limit===null?null:Math.max(0,limit-used),sub};
     }));
   }catch(e){console.error(e)}
 }
@@ -1175,14 +1197,59 @@ function inspectUserWorkspace(userId){
   document.getElementById('inspectSummary').innerHTML=`Тариф: <b>${u.email===ADMIN_EMAIL?'Админ':(PLAN_NAMES[st.sub.plan]||'Без подписки')}</b> • Листов: <b>${st.sheets.length}</b> • Товаров: <b>${st.used}</b> (осталось: <b>${st.remaining??'∞'}</b>)`;
   const tabsEl=document.getElementById('inspectSheetsTabs');
   if(!st.sheets.length){tabsEl.innerHTML='<div style="color:#9ca3af">У пользователя нет листов</div>';document.getElementById('inspectItemsBody').innerHTML='';document.getElementById('userInspectModal').classList.add('active');return}
+  
   function renderSheet(sheetId){
     tabsEl.innerHTML=st.sheets.map(s=>`<div class="sheet-tab ${s.id===sheetId?'active':''}" data-sid="${s.id}">${s.name}</div>`).join('');
     tabsEl.querySelectorAll('.sheet-tab').forEach(t=>t.onclick=()=>renderSheet(t.dataset.sid));
     const items=st.sheetItemsMap[sheetId]||[];
-    document.getElementById('inspectItemsBody').innerHTML=!items.length?'<tr><td colspan="5" style="text-align:center;color:#9ca3af">Нет товаров</td></tr>':items.map(it=>{
-      const statuses=[it.stOrdered?'Заказано':'',it.stWarehouse?'Склад':'',it.stHome?'Дом':''].filter(Boolean).join(', ')||'—';
-      return `<tr><td><b>${it.name||'—'}</b></td><td>${it.params||'—'}</td><td>${Number(it.price||0).toFixed(2)} ¥</td><td>${it.track||'—'}</td><td>${statuses}</td></tr>`;
-    }).join('');
+    const calc=st.sheetCalcMap[sheetId]||{};
+    const sheet=st.sheets.find(s=>s.id===sheetId);
+    const rate=sheet?.rate||14.1;
+    
+    // Таблица товаров с фото
+    let html='<table style="min-width:650px"><thead><tr><th>Фото</th><th>Имя</th><th>Параметры</th><th>Цена ¥</th><th>Трек</th><th>Статусы</th></tr></thead><tbody>';
+    if(!items.length){
+      html+='<tr><td colspan="6" style="text-align:center;color:#9ca3af;padding:20px">Нет товаров</td></tr>';
+    }else{
+      items.forEach(it=>{
+        const photoHtml=it.photoBase64?`<img src="${it.photoBase64}" style="width:40px;height:40px;object-fit:cover;border-radius:4px">`:'<div style="width:40px;height:40px;background:#f3f4f6;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#9ca3af">+</div>';
+        const statuses=[it.stOrdered?'Заказано':'',it.stWarehouse?'Склад':'',it.stHome?'Дом':''].filter(Boolean).join(', ')||'—';
+        html+=`<tr><td>${photoHtml}</td><td><b>${it.name||'—'}</b></td><td>${it.params||'—'}</td><td>${Number(it.price||0).toFixed(2)} ¥</td><td>${it.track||'—'}</td><td>${statuses}</td></tr>`;
+      });
+    }
+    html+='</tbody></table>';
+    
+    // Калькулятор
+    const msk=parseFloat(calc.msk)||0,kazan=parseFloat(calc.kazan)||0,totalWeight=parseFloat(calc.totalWeight)||0;
+    const td=msk+kazan;
+    const members=sheet?.members||[];
+    const weights=calc.weights||{},payments=calc.payments||{};
+    const scw=members.reduce((a,m)=>a+(parseFloat(weights[m])||0),0);
+    const pw=Math.max(0,totalWeight-scw),pk=totalWeight>0?td/totalWeight:0;
+    
+    html+='<div style="margin-top:20px;padding:16px;background:#f9fafb;border-radius:8px"><h4 style="margin-bottom:12px;color:#111">🧮 Калькулятор доставки</h4>';
+    html+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">`;
+    html+=`<div style="background:#fff;padding:10px;border-radius:6px;border:1px solid #e5e7eb"><div style="font-size:11px;color:#6b7280">Доставка до МСК</div><div style="font-size:16px;font-weight:600">${msk.toFixed(2)} ₽</div></div>`;
+    html+=`<div style="background:#fff;padding:10px;border-radius:6px;border:1px solid #e5e7eb"><div style="font-size:11px;color:#6b7280">Доставка до Казани</div><div style="font-size:16px;font-weight:600">${kazan.toFixed(2)} ₽</div></div>`;
+    html+=`<div style="background:#fff;padding:10px;border-radius:6px;border:1px solid #e5e7eb"><div style="font-size:11px;color:#6b7280">Общий вес</div><div style="font-size:16px;font-weight:600">${totalWeight.toFixed(2)} кг</div></div>`;
+    html+=`<div style="background:#eff6ff;padding:10px;border-radius:6px;border:1px solid #bfdbfe"><div style="font-size:11px;color:#1e40af">Итог доставка</div><div style="font-size:16px;font-weight:600;color:#1e40af">${td.toFixed(2)} ₽</div></div>`;
+    html+=`<div style="background:#eff6ff;padding:10px;border-radius:6px;border:1px solid #bfdbfe"><div style="font-size:11px;color:#1e40af">Вес упаковки</div><div style="font-size:16px;font-weight:600;color:#1e40af">${pw.toFixed(2)} кг</div></div>`;
+    html+=`<div style="background:#eff6ff;padding:10px;border-radius:6px;border:1px solid #bfdbfe"><div style="font-size:11px;color:#1e40af">Сумма за кг</div><div style="font-size:16px;font-weight:600;color:#1e40af">${pk.toFixed(2)} ₽</div></div>`;
+    html+=`</div>`;
+    
+    // Таблица по клиентам
+    if(members.length>0){
+      html+='<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:12px"><thead><tr style="background:#f9a8d4"><th style="padding:6px;border:1px solid #fbcfe8">Имя</th><th style="padding:6px;border:1px solid #fbcfe8">Вес</th><th style="padding:6px;border:1px solid #fbcfe8">Вес упак.</th><th style="padding:6px;border:1px solid #fbcfe8">Факт. ст-ть</th><th style="padding:6px;border:1px solid #fbcfe8">Оплаты</th><th style="padding:6px;border:1px solid #fbcfe8">Разница</th></tr></thead><tbody>';
+      members.forEach(m=>{
+        const w=parseFloat(weights[m])||0,p=parseFloat(payments[m])||0;
+        const pw2=scw>0?(w/scw)*pw:0,tw2=w+pw2,f=tw2*pk,d=f-p;
+        html+=`<tr><td style="padding:6px;border:1px solid #e5e7eb"><b>${m}</b></td><td style="padding:6px;border:1px solid #e5e7eb">${w.toFixed(2)}</td><td style="padding:6px;border:1px solid #e5e7eb;background:#f9fafb">${pw2.toFixed(3)}</td><td style="padding:6px;border:1px solid #e5e7eb;background:#f9fafb">${f.toFixed(2)} ₽</td><td style="padding:6px;border:1px solid #e5e7eb">${p.toFixed(2)} ₽</td><td style="padding:6px;border:1px solid #e5e7eb">${d.toFixed(2)} ₽</td></tr>`;
+      });
+      html+='</tbody></table>';
+    }
+    html+='</div>';
+    
+    document.getElementById('inspectItemsBody').innerHTML=`<tr><td colspan="6" style="padding:0">${html}</td></tr>`;
   }
   renderSheet(st.sheets[0].id);
   document.getElementById('userInspectModal').classList.add('active');
@@ -1206,10 +1273,6 @@ async function changeUserPlan(userId){
   await loadAdminData();renderUsersTable();renderAdminDashboard();
 }
 
-async function toggleUserStatus(userId){const user=allUsers.find(u=>u.id===userId);if(!user)return;const ns=user.status==='blocked'?'active':'blocked';const reason=ns==='blocked'?prompt('Причина блокировки:'):null;if(ns==='blocked'&&!reason)return;await db.collection('users').doc(userId).update({status:ns,blockReason:reason||''});showToast('Статус изменён','success');loadAdminData().then(renderUsersTable)}
-async function renderTickets(){const f=document.getElementById('ticketFilter')?.value||'all';const filtered=f==='all'?allTickets:allTickets.filter(t=>t.status===f);const list=document.getElementById('ticketsList');if(!filtered.length){list.innerHTML='<div style="text-align:center;padding:40px;color:#9ca3af">Нет обращений</div>';return}list.innerHTML=filtered.map(t=>{const sc=t.status==='new'?'new':(t.status==='progress'?'progress':'done');const st=t.status==='new'?'Новое':(t.status==='progress'?'В работе':'Решено');return '<div class="ticket-card"><div class="ticket-header"><div><span class="ticket-id">#'+t.id.slice(0,8)+'</span> <span class="ticket-status '+sc+'">'+st+'</span></div><span class="ticket-user">'+(t.name||'—')+' • '+(t.email||'—')+'</span></div><div style="font-size:11px;color:#9ca3af">'+new Date(t.createdAt).toLocaleString('ru-RU')+'</div><div class="ticket-message">'+(t.message||'')+'</div><div class="ticket-actions">'+(t.status!=='progress'?'<button class="ghost" onclick="updateTicketStatus(\''+t.id+'\',\'progress\')">В работу</button>':'')+(t.status!=='done'?'<button class="success" onclick="updateTicketStatus(\''+t.id+'\',\'done\')">Решено</button>':'')+'<button class="danger" onclick="deleteTicket(\''+t.id+'\')">Удалить</button></div></div>'}).join('')}
-async function updateTicketStatus(id,status){await db.collection('support').doc(id).update({status});showToast('Обновлено','success');loadAdminData().then(renderTickets)}
-async function deleteTicket(id){if(!confirm('Удалить?'))return;await db.collection('support').doc(id).delete();showToast('Удалён','success');loadAdminData().then(renderTickets)}
 
 function renderAdminChats(){
   const list=document.getElementById('chatDialogsList');
