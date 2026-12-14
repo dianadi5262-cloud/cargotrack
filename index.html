@@ -1056,11 +1056,11 @@ function handleChatWidgetClick(){
 function attachUserChatListener(){
   if(userChatUnsub){userChatUnsub();userChatUnsub=null}
   if(!currentUser)return;
-  userChatUnsub=db.collection('chats').where('userId','==',currentUser.uid).onSnapshot(snap=>{
-    const msgs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  userChatUnsub=db.collection('chats').where('userId','==',currentUser.uid).orderBy('createdAt','asc').onSnapshot(snap=>{
+    const msgs=snap.docs.map(d=>({id:d.id,...d.data()}));
     allChats[currentUser.uid]=msgs;
     renderUserChatMessages();
-  },err=>console.error(err));
+  },err=>console.error('Chat listener error:',err));
 }
 
 function renderUserChatMessages(){
@@ -1071,7 +1071,8 @@ function renderUserChatMessages(){
     const isMine=m.sender==='user';
     return `<div class="chat-msg ${isMine?'outgoing':'incoming'}"><div class="bubble">${escapeHtml(m.text||'')}</div><div class="time">${new Date(m.createdAt||Date.now()).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div>`;
   }).join('');
-  el.scrollTop=el.scrollHeight;
+  // Автопрокрутка вниз
+  setTimeout(()=>{el.scrollTop=el.scrollHeight},100);
 }
 
 async function sendUserMessage(){
@@ -1082,6 +1083,12 @@ async function sendUserMessage(){
   input.value='';
   touchActivity(currentUser.uid);
   const msg={userId:currentUser.uid,userName,userEmail,sender:'user',text,createdAt:Date.now()};
+  
+  // Мгновенное отображение без ожидания onSnapshot
+  if(!allChats[currentUser.uid])allChats[currentUser.uid]=[];
+  allChats[currentUser.uid].push(msg);
+  renderUserChatMessages();
+  
   await db.collection('chats').add(msg);
 }
 
@@ -1145,7 +1152,14 @@ function attachAdminChatsListener(){
     });
     if(document.getElementById('adminChats')?.classList.contains('active')){
       renderAdminChats();
-      if(currentChatUserId)openAdminChat(currentChatUserId);
+      if(currentChatUserId){
+        openAdminChat(currentChatUserId);
+        // Автопрокрутка вниз
+        setTimeout(()=>{
+          const el=document.getElementById('adminChatMessages');
+          if(el)el.scrollTop=el.scrollHeight;
+        },100);
+      }
     }
   });
 }
@@ -1382,6 +1396,13 @@ async function sendAdminMessage(){
   const input=document.getElementById('adminChatInput');const text=input?.value?.trim();if(!text||!currentChatUserId)return;
   const msg={userId:currentChatUserId,sender:'admin',text,createdAt:Date.now()};
   input.value='';
+  
+  // Мгновенное отображение
+  if(!allChats[currentChatUserId])allChats[currentChatUserId]=[];
+  allChats[currentChatUserId].push(msg);
+  renderAdminChats();
+  if(currentChatUserId)openAdminChat(currentChatUserId);
+  
   await db.collection('chats').add(msg);
 }
 
@@ -1393,7 +1414,32 @@ async function deleteAdminChat(userId){
   document.getElementById('chatWindowArea').innerHTML='<div style="text-align:center;padding:40px;color:#6b7280"><div style="font-size:40px">💬</div><div>Выберите диалог слева</div></div>';
   renderAdminChats();showToast('Диалог удалён','success');
 }
-
+    
+// Автообновление данных каждые 3 секунды
+setInterval(()=>{
+  if(currentUser && userData){
+    // Обновляем данные пользователя
+    db.collection('users').doc(currentUser.uid).get().then(doc=>{
+      if(doc.exists){
+        const newData=doc.data();
+        const sub=computeSubscriptionState(newData);
+        const planChanged = sub.plan !== userPlan || sub.expired !== userSubscriptionExpired;
+        const itemsChanged = typeof newData.usedItemsCount==='number' && newData.usedItemsCount !== allUserItemsCount;
+        
+        if(planChanged || itemsChanged){
+          userData=newData;
+          applyUserData();
+          updateProfileDisplay();
+          updatePlanDisplay();
+          updateSubscriptionsDisplay();
+          updateWorkspaceButtons();
+          renderWorkspace();
+        }
+      }
+    }).catch(()=>{});
+  }
+}, 3000);
+    
 initPhotoUpload();
 </script>
 </body>
