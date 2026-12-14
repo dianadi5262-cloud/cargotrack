@@ -730,19 +730,44 @@ function getMonthlyItemCount(){return allUserItemsCount}
 
 function renderWorkspace(){
   const expiredBanner=document.getElementById('expiredBanner'),expiredText=document.getElementById('expiredBannerText');
-  if(userSubscriptionExpired&&userPlanExpiryDate){expiredText.textContent='Подписка действовала до '+CalendarEngine.formatDate(userPlanExpiryDate)+'. Режим только для просмотра.';expiredBanner.style.display='block'}else{expiredBanner.style.display='none'}
-  if(!userHasSubscription&&!(userData&&userData.email===ADMIN_EMAIL)){document.getElementById('blockedWorkspace').style.display='block';document.getElementById('emptyWorkspace').style.display='none';document.getElementById('workspaceContent').style.display='none';return}
-  if(sheetsCache.length===0){
-    document.getElementById('blockedWorkspace').style.display='none';document.getElementById('emptyWorkspace').style.display='block';document.getElementById('workspaceContent').style.display='none';
+  
+  // Показываем баннер истекшей подписки (но НЕ блокируем просмотр)
+  if(userSubscriptionExpired&&userPlanExpiryDate){
+    expiredText.textContent='Подписка действовала до '+CalendarEngine.formatDate(userPlanExpiryDate)+'. Режим только для просмотра.';
+    expiredBanner.style.display='block';
   }else{
-    document.getElementById('blockedWorkspace').style.display='none';document.getElementById('emptyWorkspace').style.display='none';document.getElementById('workspaceContent').style.display='block';
-    attachItemsListener();render();updateWorkspaceButtons();
+    expiredBanner.style.display='none';
+  }
+  
+  // Блокируем доступ ТОЛЬКО если никогда не было подписки И не админ
+  if(!userHasSubscription && !userSubscriptionExpired && !(userData&&userData.email===ADMIN_EMAIL)){
+    document.getElementById('blockedWorkspace').style.display='block';
+    document.getElementById('emptyWorkspace').style.display='none';
+    document.getElementById('workspaceContent').style.display='none';
+    return;
+  }
+  
+  // Если есть листы — показываем контент (даже если подписка истекла или снята)
+  if(sheetsCache.length>0){
+    document.getElementById('blockedWorkspace').style.display='none';
+    document.getElementById('emptyWorkspace').style.display='none';
+    document.getElementById('workspaceContent').style.display='block';
+    attachItemsListener();
+    render();
+    updateWorkspaceButtons();
+  }else{
+    // Нет листов — показываем пустой экран
+    document.getElementById('blockedWorkspace').style.display='none';
+    document.getElementById('emptyWorkspace').style.display='block';
+    document.getElementById('workspaceContent').style.display='none';
   }
 }
 
 function updateWorkspaceButtons(){
   const newSheetBtn=document.getElementById('newSheetBtn'),addItemBtn=document.getElementById('addItemBtn');
-  if(userSubscriptionExpired){
+  const isBlocked = userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0);
+  
+  if(isBlocked){
     newSheetBtn.textContent='🔒 Подписка истекла';
     newSheetBtn.disabled=true;
     newSheetBtn.style.background='#9ca3af';
@@ -1265,9 +1290,12 @@ async function changeUserPlan(userId){
   if(!['start','optimal','scale','none'].includes(np)){showToast('Неверный тариф','error');return}
   const now=Date.now();
   const expiry=CalendarEngine.addCalendarDays(now,SUB_PERIOD_DAYS);
+  
+  // При снятии подписки НЕ сбрасываем usedItemsCount и НЕ удаляем планStartDate
   const payload=np==='none'
-    ?{plan:null,planStartDate:null,planExpiry:null,cycleStart:null}
+    ?{plan:null,planExpiry:null,cycleStart:null}
     :{plan:np,planStartDate:now,planExpiry:expiry,cycleStart:now};
+    
   await db.collection('users').doc(userId).update(payload);
   showToast('Тариф назначен до '+CalendarEngine.formatDate(expiry),'success');
   await loadAdminData();renderUsersTable();renderAdminDashboard();
