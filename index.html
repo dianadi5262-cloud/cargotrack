@@ -402,10 +402,11 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 
     <div class="section" id="sectionAdmin"><div class="container">
       <div class="admin-tabs">
-        <div class="admin-tab active" onclick="showAdminTab('dashboard',this)">📊 Дашборд</div>
-        <div class="admin-tab" onclick="showAdminTab('users',this)">👥 Пользователи</div>
-        <div class="admin-tab" onclick="showAdminTab('chats',this)">💬 Чаты</div>
-      </div>
+  <div class="admin-tab active" onclick="showAdminTab('dashboard',this)">📊 Дашборд</div>
+  <div class="admin-tab" onclick="showAdminTab('users',this)">👥 Пользователи</div>
+  <div class="admin-tab" onclick="showAdminTab('chats',this)">💬 Чаты</div>
+  <div class="admin-tab" onclick="showAdminTab('activity',this)">📈 Активность</div>
+</div>
       <div class="admin-section active" id="adminDashboard"><div class="admin-stats">
         <div class="stat-card blue"><div class="label">Всего байеров</div><div class="value" id="statUsers">0</div></div>
         <div class="stat-card green"><div class="label">Активных подписок</div><div class="value" id="statActive">0</div><div class="sub" id="statByPlan"></div></div>
@@ -422,7 +423,23 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
     </div></div>
   </div>
 </div>
-
+    
+<div class="admin-section" id="adminActivity">
+  <div class="card">
+    <h3>📊 Активность пользователей</h3>
+    <div class="admin-stats" style="margin-top:16px">
+      <div class="stat-card blue"><div class="label">Онлайн сейчас</div><div class="value" id="statOnlineNow">0</div><div class="sub" id="statOnlineList"></div></div>
+      <div class="stat-card green"><div class="label">Всего авторизованных</div><div class="value" id="statTotalAuth">0</div></div>
+      <div class="stat-card orange"><div class="label">Анонимных сегодня</div><div class="value" id="statAnonToday">0</div></div>
+      <div class="stat-card purple"><div class="label">Непрочитанных чатов</div><div class="value" id="statUnreadChats">0</div></div>
+    </div>
+    <h3 style="margin-top:24px">📅 Посещения по дням</h3>
+    <div id="visitsCalendar" style="margin-top:12px"></div>
+    <h3 style="margin-top:24px">👥 История посещений</h3>
+    <div id="userVisitsList" style="margin-top:12px;max-height:400px;overflow-y:auto"></div>
+  </div>
+</div>
+    
 <div class="limit-modal-overlay" id="limitModal"><div class="limit-modal"><div class="icon">⚠️</div><h3>Лимит товаров превышен</h3><p id="limitModalText"></p><div class="upgrade-buttons" id="limitModalButtons"></div><button class="ghost" style="margin-top:16px" onclick="closeLimitModal()">Закрыть</button></div></div>
 
 <div class="modal-bg" id="newSheetModal"><div class="modal"><h3>Новый лист СП</h3><div class="field" style="margin-bottom:12px"><label>Название листа *</label><input id="newSheetName" placeholder="Например: Декабрь 2026"></div><div class="row"><div class="field" style="flex:1"><label>Курс юаня (1 ¥ = ₽)</label><input id="newSheetRate" type="number" step="0.01" value="14.1"></div><div class="field" style="flex:1"><label>Базовая комиссия (%)</label><input id="newSheetComm" type="number" step="0.1" value="15"></div></div><div class="field" style="margin:12px 0"><label>Участники (через запятую)</label><input id="newSheetMembers" placeholder="Аня, Боря, Вика"></div><div class="modal-actions"><button class="ghost" onclick="closeModal('newSheetModal')">Отмена</button><button onclick="createNewSheet()">Создать</button></div></div></div>
@@ -450,6 +467,28 @@ const db=firebase.firestore();const auth=firebase.auth();
 const ADMIN_EMAIL='dianadi5262@gmail.com';const FEEDBACK_EMAIL='ideas.cargotrak@gmail.com';
 const PLAN_NAMES={start:'Старт',optimal:'Оптимальный',scale:'Масштаб'};
 const PLAN_LIMITS={start:50,optimal:250,scale:1000};
+    // ===== ТРЕКИНГ И ОНЛАЙН =====
+let visitStartTime=null,onlineCheckInterval=null,unreadMessagesCount=0;
+
+function trackVisit(uid,isAuth){
+  db.collection('visits').add({userId:uid||'anonymous',isAuthorized:!!isAuth,startTime:Date.now(),timestamp:new Date().toISOString()}).catch(()=>{});
+  visitStartTime=Date.now();
+}
+function updateOnlineStatus(uid,isOn){
+  if(!uid)return;
+  db.collection('online').doc(uid).set({userId:uid,isOnline:isOn,lastSeen:Date.now(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+}
+function endVisit(uid){
+  if(visitStartTime&&uid){
+    const dur=Math.floor((Date.now()-visitStartTime)/60000);
+    db.collection('visits').where('userId','==',uid).where('startTime','==',visitStartTime).get().then(s=>{if(!s.empty)s.docs[0].ref.update({endTime:Date.now(),duration:dur})}).catch(()=>{});
+    visitStartTime=null;
+  }
+}
+window.addEventListener('beforeunload',()=>{if(currentUser){updateOnlineStatus(currentUser.uid,false);endVisit(currentUser.uid)}});
+let inactivityTimer=null;
+function resetInactivityTimer(){clearTimeout(inactivityTimer);inactivityTimer=setTimeout(()=>{if(currentUser)updateOnlineStatus(currentUser.uid,false)},300000)}
+['mousedown','keypress','scroll','touchstart'].forEach(e=>document.addEventListener(e,resetInactivityTimer));
 const DAY_MS=24*60*60*1000;
 const AUTH_IDLE_LIMIT_MS=3*DAY_MS;
 const SUB_PERIOD_DAYS=30;
@@ -511,6 +550,10 @@ auth.onAuthStateChanged(async(user)=>{
       userDoc=await db.collection('users').doc(user.uid).get();
     }
     userData=userDoc.data();applyUserData();showApp();
+      trackVisit(user.uid,true);updateOnlineStatus(user.uid,true);resetInactivityTimer();
+if(onlineCheckInterval)clearInterval(onlineCheckInterval);
+onlineCheckInterval=setInterval(()=>{if(currentUser)updateOnlineStatus(currentUser.uid,true)},30000);
+loadUnreadMessagesCount();
   }else{
     currentUser=null;userData=null;
     if(sheetsListenerUnsub){sheetsListenerUnsub();sheetsListenerUnsub=null}
@@ -518,6 +561,7 @@ auth.onAuthStateChanged(async(user)=>{
     if(userChatUnsub){userChatUnsub();userChatUnsub=null}
     if(adminChatsUnsub){adminChatsUnsub();adminChatsUnsub=null}
     showLanding();
+      trackVisit(null,false);
   }
 });
 
@@ -605,7 +649,26 @@ function fallbackCopy(text,label){
   showToast(label,'success');
 }
 function copyProfileId(){copyText(document.getElementById('profileId').value,'ID скопирован')}
-
+function loadUnreadMessagesCount(){
+  if(!currentUser)return;
+  db.collection('chats').where('userId','==',currentUser.uid).where('sender','==','admin').where('read','==',false).onSnapshot(snap=>{
+    unreadMessagesCount=snap.size;updateChatBadge();
+  });
+}
+function updateChatBadge(){
+  const nav=document.getElementById('navChat');if(!nav)return;
+  let badge=nav.querySelector('.unread-badge');
+  if(unreadMessagesCount>0){
+    if(!badge){badge=document.createElement('span');badge.className='unread-badge';badge.style.cssText='background:#ef4444;color:#fff;font-size:11px;padding:2px 6px;border-radius:10px;margin-left:8px;font-weight:600';nav.appendChild(badge)}
+    badge.textContent=unreadMessagesCount;
+  }else{if(badge)badge.remove()}
+}
+function markMessagesAsRead(){
+  if(!currentUser)return;
+  db.collection('chats').where('userId','==',currentUser.uid).where('sender','==','admin').where('read','==',false).get().then(snap=>{
+    const batch=db.batch();snap.docs.forEach(d=>batch.update(d.ref,{read:true}));return batch.commit();
+  }).catch(()=>{});
+}
 function buildSidebar(){
   const nav=document.getElementById('sidebarNav');
   let html='<li onclick="showSection(\'profile\')" id="navProfile">👤 Личный кабинет</li>';
@@ -644,7 +707,7 @@ function showSection(section){
   if(section==='admin')loadAdminData().then(()=>{renderAdminDashboard();renderAdminChats()});
   if(section==='profile')updateProfileDisplay();
   if(section==='subscriptions')updateSubscriptionsDisplay();
-  if(section==='chat'){updateSupportSLA();renderUserChatMessages()}
+  if(section==='chat'){updateSupportSLA();renderUserChatMessages();markMessagesAsRead()}
   if(section==='feedback')updateFeedbackAccess();
 }
 
@@ -1067,10 +1130,12 @@ function renderUserChatMessages(){
   const el=document.getElementById('userChatMessages');if(!el||!currentUser)return;
   const msgs=allChats[currentUser.uid]||[];
   if(!msgs.length){el.innerHTML='<div style="text-align:center;padding:40px;color:#9ca3af">Напишите сообщение — история переписки сохранится.</div>';return}
-  el.innerHTML=msgs.map(m=>{
-    const isMine=m.sender==='user';
-    return `<div class="chat-msg ${isMine?'outgoing':'incoming'}"><div class="bubble">${escapeHtml(m.text||'')}</div><div class="time">${new Date(m.createdAt||Date.now()).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div>`;
-  }).join('');
+ el.innerHTML=msgs.map((m,idx)=>{
+  const isMine=m.sender==='user';
+  const isLast=idx===msgs.length-1;
+  const showRead=isLast&&!isMine&&m.read;
+  return `<div class="chat-msg ${isMine?'outgoing':'incoming'}"><div class="bubble">${escapeHtml(m.text||'')}</div><div class="time">${new Date(m.createdAt||Date.now()).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${showRead?'<span style="color:#10b981;font-size:10px;margin-left:4px">✓ Прочитано</span>':''}</div></div>`;
+}).join('');
   // Автопрокрутка вниз
   setTimeout(()=>{el.scrollTop=el.scrollHeight},100);
 }
@@ -1082,7 +1147,7 @@ async function sendUserMessage(){
   if(!text)return;
   input.value='';
   touchActivity(currentUser.uid);
-  const msg={userId:currentUser.uid,userName,userEmail,sender:'user',text,createdAt:Date.now()};
+  const msg={userId:currentUser.uid,userName,userEmail,sender:'user',text,createdAt:Date.now(),read:false};
   
   // Мгновенное отображение без ожидания onSnapshot
   if(!allChats[currentUser.uid])allChats[currentUser.uid]=[];
@@ -1168,11 +1233,12 @@ function showAdminTab(tab,el){
   document.querySelectorAll('.admin-tab').forEach(t=>t.classList.remove('active'));
   document.querySelectorAll('.admin-section').forEach(s=>s.classList.remove('active'));
   if(el)el.classList.add('active');
-  const map={dashboard:'adminDashboard',users:'adminUsers',chats:'adminChats'};
+  const map={dashboard:'adminDashboard',users:'adminUsers',chats:'adminChats',activity:'adminActivity'};
   document.getElementById(map[tab]).classList.add('active');
   if(tab==='dashboard')renderAdminDashboard();
   if(tab==='users')renderUsersTable();
   if(tab==='chats'){renderAdminChats();if(currentChatUserId)openAdminChat(currentChatUserId)}
+  if(tab==='activity')renderActivityTab();
 }
 
 async function loadAdminData(){
@@ -1216,18 +1282,23 @@ async function loadAdminData(){
   }catch(e){console.error(e)}
 }
 
-function renderAdminDashboard(){
-  const total=allUsers.length,byPlan={start:0,optimal:0,scale:0};
-  allUsers.forEach(u=>{const sub=computeSubscriptionState(u);if(!sub.expired&&byPlan[sub.plan]!==undefined)byPlan[sub.plan]++});
-  document.getElementById('statUsers').textContent=total;
-  document.getElementById('statActive').textContent=byPlan.start+byPlan.optimal+byPlan.scale;
-  document.getElementById('statByPlan').textContent='Старт:'+byPlan.start+' | Опт:'+byPlan.optimal+' | Масш:'+byPlan.scale;
-  document.getElementById('statTickets').textContent=allTickets.filter(t=>t.status==='new').length;
-  const now=new Date();
-  const thisMonth=allPayments.filter(p=>{const d=new Date(p.createdAt);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
-  const monthSum=thisMonth.reduce((s,p)=>s+(parseFloat(p.amount)||0),0),totalSum=allPayments.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
-  document.getElementById('statRevenueMonth').textContent=monthSum.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽';
-  document.getElementById('statRevenueTotal').textContent=totalSum.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽';
+async function renderActivityTab(){
+  const onlineSnap=await db.collection('online').where('isOnline','==',true).get();
+  const onlineUsers=onlineSnap.docs.map(d=>d.data());
+  document.getElementById('statOnlineNow').textContent=onlineUsers.length;
+  document.getElementById('statOnlineList').innerHTML=onlineUsers.slice(0,5).map(u=>{const usr=allUsers.find(x=>x.id===u.userId);return usr?usr.name:u.userId.slice(0,8)}).join(', ')||'—';
+  document.getElementById('statTotalAuth').textContent=allUsers.length;
+  const today=new Date();today.setHours(0,0,0,0);
+  const anonSnap=await db.collection('visits').where('isAuthorized','==',false).where('startTime','>=',today.getTime()).get();
+  document.getElementById('statAnonToday').textContent=anonSnap.size;
+  const unreadChats=allChats?Object.values(allChats).flat().filter(m=>m.sender==='user'&&!m.read).length:0;
+  document.getElementById('statUnreadChats').textContent=unreadChats;
+  const visitsSnap=await db.collection('visits').orderBy('startTime','desc').limit(100).get();
+  const byDay={};visitsSnap.docs.forEach(d=>{const data=d.data();const date=new Date(data.startTime).toLocaleDateString('ru-RU');if(!byDay[date])byDay[date]={auth:0,anon:0};if(data.isAuthorized)byDay[date].auth++;else byDay[date].anon++});
+  const days=Object.keys(byDay).sort().reverse().slice(0,30);
+  document.getElementById('visitsCalendar').innerHTML=days.map(day=>`<div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f9fafb;border-radius:6px;margin-bottom:4px;font-size:13px"><span>${day}</span><span><b style="color:#3b82f6">${byDay[day].auth}</b> авториз. | <b style="color:#6b7280">${byDay[day].anon}</b> анонимных</span></div>`).join('')||'<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
+  const userVisits={};visitsSnap.docs.forEach(d=>{const data=d.data();if(data.isAuthorized&&data.userId!=='anonymous'){if(!userVisits[data.userId])userVisits[data.userId]=[];userVisits[data.userId].push(data)}});
+  document.getElementById('userVisitsList').innerHTML=Object.keys(userVisits).map(uid=>{const user=allUsers.find(u=>u.id===uid);const v=userVisits[uid];const totalDur=v.reduce((s,x)=>s+(x.duration||0),0);return `<div style="padding:12px;background:#f9fafb;border-radius:8px;margin-bottom:8px"><div style="font-weight:600;margin-bottom:4px">${user?.name||uid.slice(0,8)}</div><div style="font-size:12px;color:#6b7280">Посещений: ${v.length} | Всего: ${totalDur} мин</div><div style="font-size:11px;color:#9ca3af;margin-top:4px">Последний: ${new Date(v[0].startTime).toLocaleString('ru-RU')}</div></div>`}).join('')||'<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
 }
 
 function renderUsersTable(){
@@ -1394,7 +1465,7 @@ function openAdminChat(userId){
 
 async function sendAdminMessage(){
   const input=document.getElementById('adminChatInput');const text=input?.value?.trim();if(!text||!currentChatUserId)return;
-  const msg={userId:currentChatUserId,sender:'admin',text,createdAt:Date.now()};
+ const msg={userId:currentChatUserId,sender:'admin',text,createdAt:Date.now(),read:false};
   input.value='';
   
   // Мгновенное отображение
@@ -1415,30 +1486,19 @@ async function deleteAdminChat(userId){
   renderAdminChats();showToast('Диалог удалён','success');
 }
     
-// Автообновление данных каждые 3 секунды
+// хз че
 setInterval(()=>{
-  if(currentUser && userData){
-    // Обновляем данные пользователя
+  if(currentUser&&userData){
     db.collection('users').doc(currentUser.uid).get().then(doc=>{
       if(doc.exists){
-        const newData=doc.data();
-        const sub=computeSubscriptionState(newData);
-        const planChanged = sub.plan !== userPlan || sub.expired !== userSubscriptionExpired;
-        const itemsChanged = typeof newData.usedItemsCount==='number' && newData.usedItemsCount !== allUserItemsCount;
-        
-        if(planChanged || itemsChanged){
-          userData=newData;
-          applyUserData();
-          updateProfileDisplay();
-          updatePlanDisplay();
-          updateSubscriptionsDisplay();
-          updateWorkspaceButtons();
-          renderWorkspace();
-        }
+        const newData=doc.data();const sub=computeSubscriptionState(newData);
+        const planChanged=sub.plan!==userPlan||sub.expired!==userSubscriptionExpired;
+        const itemsChanged=typeof newData.usedItemsCount==='number'&&newData.usedItemsCount!==allUserItemsCount;
+        if(planChanged||itemsChanged){userData=newData;applyUserData();updateProfileDisplay();updatePlanDisplay();updateSubscriptionsDisplay();updateWorkspaceButtons();renderWorkspace()}
       }
     }).catch(()=>{});
   }
-}, 3000);
+},3000);
     
 initPhotoUpload();
 </script>
