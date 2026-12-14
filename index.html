@@ -611,11 +611,16 @@ function buildSidebar(){
   let html='<li onclick="showSection(\'profile\')" id="navProfile">👤 Личный кабинет</li>';
   if(userData&&userData.email===ADMIN_EMAIL){
     html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">💼 Рабочая среда</li><li onclick="showSection(\'admin\')" id="navAdmin">🔧 Админ-панель</li>';
-  }else if(userHasSubscription){
-    const wsLabel=userSubscriptionExpired?'👁️ Рабочая среда (просмотр)':'💼 Рабочая среда';
-    html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">'+wsLabel+'</li><li onclick="showSection(\'subscriptions\')" id="navSubscriptions">💳 Подписки</li><li onclick="showSection(\'chat\')" id="navChat">💬 Поддержка</li><li onclick="showSection(\'feedback\')" id="navFeedback">💡 Обратная связь</li>';
   }else{
-    html+='<li onclick="showSection(\'subscriptions\')" id="navSubscriptions">💳 Подписки</li><li onclick="showSection(\'chat\')" id="navChat">💬 Поддержка</li>';
+    // Рабочая среда всегда есть, если пользователь авторизован
+    const wsLabel=userSubscriptionExpired||(!userHasSubscription&&sheetsCache.length>0)?'👁️ Рабочая среда (просмотр)':'💼 Рабочая среда';
+    html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">'+wsLabel+'</li>';
+    
+    if(userHasSubscription){
+      html+='<li onclick="showSection(\'subscriptions\')" id="navSubscriptions">💳 Подписки</li><li onclick="showSection(\'chat\')" id="navChat">💬 Поддержка</li><li onclick="showSection(\'feedback\')" id="navFeedback">💡 Обратная связь</li>';
+    }else{
+      html+='<li onclick="showSection(\'subscriptions\')" id="navSubscriptions">💳 Подписки</li><li onclick="showSection(\'chat\')" id="navChat">💬 Поддержка</li>';
+    }
   }
   html+='<li class="logout" onclick="logoutUser()">🚪 Выйти из аккаунта</li>';
   nav.innerHTML=html;
@@ -623,9 +628,11 @@ function buildSidebar(){
 
 function showSection(section){
   if(!currentUser&&section!=='subscriptions'){openAuthModal();return}
-  if(section==='workspace'&&!userHasSubscription&&!(userData&&userData.email===ADMIN_EMAIL)){showSection('subscriptions');showToast('Оформите подписку','error');return}
+  
+  // УБРАНА проверка подписки для workspace — теперь рабочая среда доступна всегда авторизованному
   if(section==='admin'&&!(userData&&userData.email===ADMIN_EMAIL))return;
   if(section==='feedback'&&!userIsAuthorized){showToast('Авторизируйтесь','error');return}
+  
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
   document.querySelectorAll('.sidebar-nav li').forEach(l=>l.classList.remove('active'));
   document.getElementById('section'+section.charAt(0).toUpperCase()+section.slice(1)).classList.add('active');
