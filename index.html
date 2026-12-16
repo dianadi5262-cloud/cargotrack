@@ -314,25 +314,23 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
   </div>
   <div class="mini-chat-body">
     <div class="mini-chat-msg">Авторизуйтесь, чтобы писать сообщения в чат поддержки.</div>
-  </div>
-  <div class="mini-chat-footer">
-    <button class="btn-google" onclick="closeGuestChat();openAuthModal()">Авторизоваться</button>
+    <button class="btn-google" onclick="closeGuestChat();openAuthModal()" style="width:100%;padding:12px;font-size:14px">Войти через Google</button>
+    <div style="border-top:1px solid #e5e7eb;padding-top:10px">
+      <label style="font-size:11px;color:#6b7280;display:block;margin-bottom:4px;text-align:left">Промокод (если есть)</label>
+      <input id="guestChatPromo" placeholder="FRIEND-XXXXXX" style="width:100%;padding:6px 10px;font-size:12px">
+    </div>
   </div>
 </div>
 
 <div class="modal-overlay" id="guestAuthModal">
-  <div class="modal-box">
+  <div class="modal-box" style="padding:28px">
     <button class="modal-close" onclick="closeGuestAuth()">✕</button>
-    <div style="font-size:48px;margin-bottom:12px">👤</div>
-    <h3>Вход в CargoTrack</h3>
-    <p>Войдите через Google-аккаунт для доступа к личному кабинету и сервисам.</p>
-    <div class="field" style="margin-bottom:12px;text-align:left">
-      <label>Промокод (если есть)</label>
-      <input id="registerPromoCode" placeholder="Например: FRIEND-ABC123 или START2026" style="width:100%;margin-top:4px">
-    </div>
-    <div class="modal-buttons">
-      <button class="btn-google" onclick="loginWithGoogle()" style="flex:1">Войти через Google</button>
-      <button class="ghost" onclick="closeGuestAuth()" style="flex:1">Отмена</button>
+    <div style="font-size:44px;margin-bottom:8px">👤</div>
+    <h3 style="font-size:18px;margin-bottom:16px">Вход в CargoTrack</h3>
+    <button class="btn-google" onclick="loginWithGoogle()" style="width:100%;padding:14px;font-size:15px;margin-bottom:14px">Войти через Google</button>
+    <div style="border-top:1px solid #e5e7eb;padding-top:12px">
+      <label style="font-size:12px;color:#6b7280;display:block;margin-bottom:4px;text-align:left">Промокод (если есть)</label>
+      <input id="registerPromoCode" placeholder="FRIEND-XXXXXX или промо админа" style="width:100%;padding:8px 12px;font-size:13px">
     </div>
   </div>
 </div>
@@ -445,13 +443,12 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
   <div class="admin-tab" onclick="showAdminTab('chats',this)">💬 Чаты</div>
   <div class="admin-tab" onclick="showAdminTab('activity',this)">📈 Активность</div>
 </div>
-      <div class="admin-section active" id="adminDashboard"><div class="admin-stats">
-        <div class="stat-card blue"><div class="label">Всего байеров</div><div class="value" id="statUsers">0</div></div>
-        <div class="stat-card green"><div class="label">Активных подписок</div><div class="value" id="statActive">0</div><div class="sub" id="statByPlan"></div></div>
-        <div class="stat-card orange"><div class="label">Выручка за месяц</div><div class="value" id="statRevenueMonth">0 ₽</div><div class="sub">Фактические оплаты</div></div>
-        <div class="stat-card purple"><div class="label">Выручка за все время</div><div class="value" id="statRevenueTotal">0 ₽</div><div class="sub">Накопительный итог</div></div>
-        <div class="stat-card red"><div class="label">Непрочитанных тикетов</div><div class="value" id="statTickets">0</div></div>
-      </div></div>
+     <div class="admin-section active" id="adminDashboard"><div class="admin-stats">
+  <div class="stat-card blue"><div class="label">Всего байеров</div><div class="value" id="statUsers">0</div></div>
+  <div class="stat-card green"><div class="label">Активных подписок</div><div class="value" id="statActive">0</div><div class="sub" id="statByPlan"></div></div>
+  <div class="stat-card orange"><div class="label">Выручка за месяц (факт)</div><div class="value" id="statRevenueMonth">0 ₽</div><button class="ghost" style="margin-top:8px;font-size:11px;padding:4px 8px" onclick="openMonthRevenueDetails()">📋 Подробнее</button></div>
+  <div class="stat-card purple"><div class="label">Выручка за всё время (факт)</div><div class="value" id="statRevenueTotal">0 ₽</div><div class="sub">Без промо на продление</div></div>
+</div></div>
       <div class="admin-section" id="adminUsers"><div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px"><h3>Управление пользователями</h3><button class="ghost" onclick="loadAdminData().then(renderUsersTable)">🔄 Обновить</button></div>
         <div class="search-bar"><input type="text" id="userSearch" placeholder="Поиск по ID, имени или email..." oninput="filterUsers()"></div>
@@ -682,8 +679,7 @@ function closeGuestChat(){document.getElementById('guestChatModal').classList.re
 
 async function loginWithGoogle(){
   try{
-    const promoCode=document.getElementById('registerPromoCode')?.value?.trim()||'';
-    const provider=new firebase.auth.GoogleAuthProvider();
+const promoCode=(document.getElementById('registerPromoCode')?.value?.trim()||document.getElementById('guestChatPromo')?.value?.trim())||'';    const provider=new firebase.auth.GoogleAuthProvider();
     const result=await auth.signInWithPopup(provider);
     touchActivity(result.user.uid);
     closeGuestAuth();
@@ -1214,7 +1210,6 @@ function selectPlan(plan){
   if(!currentUser){openAuthModal();return}
   if(userHasSubscription&&userPlan===plan&&!userSubscriptionExpired){showToast('Этот тариф уже выбран','info');return}
   
-  // Проверяем скидку друга
   const friendDiscount=userData?.friendDiscount||0;
   const discountExpiry=userData?.friendDiscountExpiry||0;
   const hasActiveDiscount=friendDiscount>0&&Date.now()<discountExpiry;
@@ -1224,24 +1219,67 @@ function selectPlan(plan){
   
   const modal=document.createElement('div');
   modal.className='modal-bg active';
+  modal.style.zIndex='160';
   modal.innerHTML=`
-    <div class="modal" style="max-width:400px">
-      <h3>💳 Оформление подписки</h3>
-      <div style="margin:16px 0">
-        <div style="font-size:14px;color:#6b7280">Тариф: <b>${PLAN_NAMES[plan]}</b></div>
-        <div style="font-size:14px;color:#6b7280;margin-top:4px">Цена: <b style="font-size:18px">${finalPrice.toFixed(0)} ₽</b></div>
-        ${hasActiveDiscount?`<div style="margin-top:8px;padding:8px;background:#d1fae5;border-radius:6px;font-size:12px;color:#065f46">✅ Применена скидка друга: -${(friendDiscount*100).toFixed(0)}%</div>`:''}
+    <div class="modal" style="max-width:420px;position:relative">
+      <button class="modal-close" onclick="this.closest('.modal-bg').remove()">✕</button>
+      <h3 style="font-size:18px">💳 Тариф «${PLAN_NAMES[plan]}»</h3>
+      <div id="priceBlock" style="margin:16px 0;text-align:center">
+        ${hasActiveDiscount?`<div style="font-size:14px;color:#9ca3af;text-decoration:line-through">${basePrice} ₽</div><div style="font-size:28px;font-weight:700;color:#111">${finalPrice.toFixed(0)} ₽</div><div style="font-size:12px;color:#065f46;margin-top:4px">✅ Скидка друга: -${(friendDiscount*100).toFixed(0)}%</div>`:`<div style="font-size:28px;font-weight:700;color:#111">${basePrice} ₽</div>`}
+        <div style="font-size:12px;color:#6b7280;margin-top:4px">на 30 дней</div>
       </div>
-      <div style="background:#fef3c7;padding:12px;border-radius:8px;font-size:13px;color:#92400e;margin-bottom:16px">
-        ⚠️ Оплата временно недоступна. Обратитесь в поддержку для оформления.
+      <div style="border-top:1px solid #e5e7eb;padding-top:12px;margin-bottom:12px">
+        <label style="font-size:12px;color:#6b7280;display:block;margin-bottom:4px;text-align:left">Промокод (если есть)</label>
+        <div style="display:flex;gap:6px">
+          <input id="checkoutPromo" placeholder="FRIEND-XXXXXX" style="flex:1;padding:6px 10px;font-size:12px">
+          <button class="ghost" style="padding:6px 12px;font-size:12px" onclick="applyPromoInCheckout('${plan}',${basePrice})">Применить</button>
+        </div>
+        <div id="checkoutPromoMsg" style="font-size:11px;margin-top:4px"></div>
       </div>
-      <div class="modal-actions">
-        <button class="ghost" onclick="this.closest('.modal-bg').remove()">Отмена</button>
-        <button onclick="simulatePayment('${plan}',${finalPrice},${hasActiveDiscount})">Оплатить</button>
+      <div style="display:flex;gap:8px">
+        <button id="payBtn" disabled style="flex:1;background:#9ca3af;cursor:not-allowed">Оплатить</button>
+        <button class="ghost" style="padding:10px 14px" onclick="this.closest('.modal-bg').remove();showSection('chat')">💬</button>
       </div>
+      <div style="font-size:11px;color:#9ca3af;margin-top:8px;text-align:center">Оплата временно недоступна. Обратитесь в поддержку.</div>
     </div>`;
   modal.onclick=e=>{if(e.target===modal)modal.remove()};
   document.body.appendChild(modal);
+}
+
+function applyPromoInCheckout(plan,basePrice){
+  const code=document.getElementById('checkoutPromo').value.trim().toUpperCase();
+  const msgEl=document.getElementById('checkoutPromoMsg');
+  const priceBlock=document.getElementById('priceBlock');
+  if(!code){msgEl.innerHTML='<span style="color:#dc2626">Введите промокод</span>';return}
+  
+  if(code.startsWith('FRIEND-')){
+    const friendUid=code.replace('FRIEND-','').toLowerCase();
+    const friend=allUsers.find(u=>u.id===friendUid);
+    if(friend&&friend.friendDiscount){
+      const disc=friend.friendDiscount;
+      const newPrice=basePrice*(1-disc);
+      priceBlock.innerHTML=`<div style="font-size:14px;color:#9ca3af;text-decoration:line-through">${basePrice} ₽</div><div style="font-size:28px;font-weight:700;color:#111">${newPrice.toFixed(0)} ₽</div><div style="font-size:12px;color:#065f46;margin-top:4px">✅ Скидка применена: -${(disc*100).toFixed(0)}%</div><div style="font-size:12px;color:#6b7280;margin-top:4px">на 30 дней</div>`;
+      msgEl.innerHTML='<span style="color:#10b981">Промокод применён!</span>';
+      return;
+    }
+  }
+  
+  db.collection('promos').where('code','==',code).get().then(snap=>{
+    if(snap.empty){msgEl.innerHTML='<span style="color:#dc2626">Промокод не найден</span>';return}
+    const promo=snap.docs[0].data();
+    if(promo.validUntil&&Date.now()>promo.validUntil){msgEl.innerHTML='<span style="color:#dc2626">Срок промокода истёк</span>';return}
+    if(promo.maxUses>0&&promo.usedCount>=promo.maxUses){msgEl.innerHTML='<span style="color:#dc2626">Промокод исчерпан</span>';return}
+    if(promo.plan!=='any'&&promo.plan!==plan){msgEl.innerHTML='<span style="color:#dc2626">Промокод не подходит для этого тарифа</span>';return}
+    
+    if(promo.type==='discount'){
+      const disc=promo.discount||10;
+      const newPrice=basePrice*(1-disc/100);
+      priceBlock.innerHTML=`<div style="font-size:14px;color:#9ca3af;text-decoration:line-through">${basePrice} ₽</div><div style="font-size:28px;font-weight:700;color:#111">${newPrice.toFixed(0)} ₽</div><div style="font-size:12px;color:#065f46;margin-top:4px">✅ Скидка применена: -${disc}%</div><div style="font-size:12px;color:#6b7280;margin-top:4px">на 30 дней</div>`;
+      msgEl.innerHTML='<span style="color:#10b981">Промокод применён!</span>';
+    }else{
+      msgEl.innerHTML='<span style="color:#10b981">Промокод найден, применяется при оплате</span>';
+    }
+  }).catch(e=>{msgEl.innerHTML='<span style="color:#dc2626">Ошибка проверки</span>'});
 }
 
 async function simulatePayment(plan,amount,usedFriendPromo){
@@ -1457,54 +1495,87 @@ async function loadAdminData(){
   }catch(e){console.error(e)}
 }
 
-    function renderAdminDashboard(){
+   function renderAdminDashboard(){
   const total=allUsers.length,byPlan={start:0,optimal:0,scale:0};
   allUsers.forEach(u=>{const sub=computeSubscriptionState(u);if(!sub.expired&&byPlan[sub.plan]!==undefined)byPlan[sub.plan]++});
   document.getElementById('statUsers').textContent=total;
   document.getElementById('statActive').textContent=byPlan.start+byPlan.optimal+byPlan.scale;
   document.getElementById('statByPlan').textContent='Старт:'+byPlan.start+' | Опт:'+byPlan.optimal+' | Масш:'+byPlan.scale;
-  document.getElementById('statTickets').textContent=0;
   const now=new Date();
   const thisMonth=allPayments.filter(p=>{const d=new Date(p.createdAt);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
-  const monthSum=thisMonth.reduce((s,p)=>s+(parseFloat(p.amount)||0),0),totalSum=allPayments.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
+  const monthSum=thisMonth.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
+  const allRealPayments=allPayments.filter(p=>parseFloat(p.amount)>0);
+  const totalSum=allRealPayments.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
   document.getElementById('statRevenueMonth').textContent=monthSum.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽';
   document.getElementById('statRevenueTotal').textContent=totalSum.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽';
 }
 
-let calendarCurrentMonth=new Date(2026,11,1); // Декабрь 2026
-let selectedDay=null;
+function openMonthRevenueDetails(){
+  const now=new Date();
+  const monthPayments=allPayments.filter(p=>{const d=new Date(p.createdAt);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()}).sort((a,b)=>b.createdAt-a.createdAt);
+  const modal=document.createElement('div');
+  modal.className='modal-bg active';
+  modal.style.zIndex='160';
+  let html='<div style="max-height:60vh;overflow-y:auto">';
+  if(!monthPayments.length){html+='<div style="color:#9ca3af;text-align:center;padding:20px">В этом месяце оплат не было</div>'}
+  else{
+    const byDate={};
+    monthPayments.forEach(p=>{
+      const date=new Date(p.createdAt).toLocaleDateString('ru-RU');
+      if(!byDate[date])byDate[date]=[];
+      byDate[date].push(p);
+    });
+    Object.keys(byDate).reverse().forEach(date=>{
+      const daySum=byDate[date].reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
+      html+=`<div style="margin-bottom:12px"><div style="font-weight:600;padding:8px;background:#f3f4f6;border-radius:6px;font-size:13px">${date} — <span style="color:#10b981">${daySum} ₽</span></div>`;
+      byDate[date].forEach(p=>{
+        const user=allUsers.find(u=>u.id===p.userId);
+        html+=`<div style="padding:8px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:6px;margin-top:4px;font-size:12px">
+          <div style="display:flex;justify-content:space-between"><b>${user?.name||p.userName||'—'}</b><b style="color:#10b981">${p.amount} ₽</b></div>
+          <div style="color:#6b7280;font-size:11px;margin-top:2px">Тариф: ${PLAN_NAMES[p.plan]||p.plan} • ${new Date(p.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</div>
+          <div style="font-size:11px;margin-top:2px">Промо друга: ${p.friendPromo?'✅ применён':'—'} • Промо админа: ${p.adminPromo?'✅ применён':'—'}</div>
+        </div>`;
+      });
+      html+='</div>';
+    });
+  }
+  html+='</div>';
+  modal.innerHTML=`<div class="modal" style="max-width:550px;position:relative"><button class="modal-close" onclick="this.closest('.modal-bg').remove()">✕</button><h3>💰 Выручка за месяц</h3>${html}<div class="modal-actions"><button class="ghost" onclick="this.closest('.modal-bg').remove()">Закрыть</button></div></div>`;
+  modal.onclick=e=>{if(e.target===modal)modal.remove()};
+  document.body.appendChild(modal);
+}
 
 function changeCalendarMonth(delta){
   calendarCurrentMonth=new Date(calendarCurrentMonth.getFullYear(),calendarCurrentMonth.getMonth()+delta,1);
   renderActivityTab();
 }
 
+let calendarCurrentMonth=new Date(2026,11,1);
+let selectedDay=null;
+
+function changeCalendarMonth(delta){
+  calendarCurrentMonth=new Date(calendarCurrentMonth.getFullYear(),calendarCurrentMonth.getMonth()+delta,1);
+  selectedDay=null;
+  renderActivityTab();
+}
+
 async function renderActivityTab(){
   try{
-    // Онлайн
     const onlineSnap=await db.collection('online').where('isOnline','==',true).get();
     const onlineUsers=onlineSnap.docs.map(d=>d.data());
     document.getElementById('statOnlineNow').textContent=onlineUsers.length;
     const authOnline=onlineUsers.filter(u=>u.userId!=='anonymous').length;
-    const anonOnline=onlineUsers.length-authOnline;
-    document.getElementById('statOnlineList').innerHTML=`<span style="color:#10b981">🟢 Авториз: ${authOnline}</span> | <span style="color:#9ca3af">⚪ Аноним: ${anonOnline}</span>`;
-
-    // Всего авторизованных
+    document.getElementById('statOnlineList').innerHTML=`<span style="color:#10b981">🟢 Авториз: ${authOnline}</span> | <span style="color:#9ca3af">⚪ Аноним: ${onlineUsers.length-authOnline}</span>`;
     document.getElementById('statTotalAuth').textContent=allUsers.length;
-
-    // Прибыль за неделю
     const weekAgo=Date.now()-7*24*60*60*1000;
     const weekPayments=allPayments.filter(p=>p.createdAt>=weekAgo);
     const weekSum=weekPayments.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
     document.getElementById('statWeekRevenue').textContent=weekSum.toLocaleString('ru-RU')+' ₽';
-
-    // Промокоды
     try{
       const promoSnap=await db.collection('promos').where('usedAt','>=',weekAgo).get();
       document.getElementById('statPromoUsed').textContent=promoSnap.size;
     }catch(_){document.getElementById('statPromoUsed').textContent='0'}
 
-    // Календарь
     const year=calendarCurrentMonth.getFullYear();
     const month=calendarCurrentMonth.getMonth();
     const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -1512,12 +1583,11 @@ async function renderActivityTab(){
 
     const firstDay=new Date(year,month,1);
     const lastDay=new Date(year,month+1,0);
-    const startOffset=(firstDay.getDay()+6)%7; // Пн=0
+    const startOffset=(firstDay.getDay()+6)%7;
     const totalDays=lastDay.getDate();
 
-    // Загружаем посещения за месяц
     const monthStart=firstDay.getTime();
-    const monthEnd=lastDay.setHours(23,59,59,999);
+    const monthEnd=new Date(year,month,totalDays,23,59,59,999).getTime();
     let monthVisits=[];
     try{
       const vSnap=await db.collection('visits').where('startTime','>=',monthStart).where('startTime','<=',monthEnd).get();
@@ -1527,58 +1597,128 @@ async function renderActivityTab(){
     const byDay={};
     monthVisits.forEach(v=>{
       const day=new Date(v.startTime).getDate();
-      if(!byDay[day])byDay[day]={auth:0,anon:0,users:[]};
-      if(v.isAuthorized){byDay[day].auth++;if(v.userId!=='anonymous')byDay[day].users.push(v.userId)}
-      else{byDay[day].anon++}
+      if(!byDay[day])byDay[day]={auth:0,anon:0,visits:[]};
+      byDay[day].visits.push(v);
+      if(v.isAuthorized)byDay[day].auth++;else byDay[day].anon++;
     });
+    window._monthVisitsByDay=byDay;
+    window._monthVisits=monthVisits;
 
     const calEl=document.getElementById('visitsCalendar');
-    let html='';
-    ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(d=>{html+=`<div style="text-align:center;font-size:11px;color:#6b7280;padding:4px">${d}</div>`});
+    let html='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:8px">';
+    ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(d=>{html+=`<div style="text-align:center;font-size:11px;color:#6b7280;padding:6px 0;font-weight:600">${d}</div>`});
+    html+='</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px">';
     for(let i=0;i<startOffset;i++)html+='<div></div>';
+    const today=new Date();
     for(let d=1;d<=totalDays;d++){
       const info=byDay[d]||{auth:0,anon:0};
       const total=info.auth+info.anon;
       const isSelected=selectedDay===d;
-      const bg=total>0?(isSelected?'#3b82f6':'#eff6ff'):'#f9fafb';
-      const color=total>0?(isSelected?'#fff':'#1e40af'):'#9ca3af';
-      html+=`<div style="background:${bg};color:${color};border-radius:6px;padding:8px 4px;text-align:center;cursor:pointer;font-size:12px;border:1px solid ${isSelected?'#3b82f6':'#e5e7eb'}" onclick="selectCalendarDay(${d})" onmouseover="this.style.background='#dbeafe'" onmouseout="this.style.background='${bg}'">
-        <div style="font-weight:600">${d}</div>
-        <div style="font-size:10px">${total>0?total+' посещ.':''}</div>
+      const isToday=today.getFullYear()===year&&today.getMonth()===month&&today.getDate()===d;
+      let bg='#fff',color='#374151',border='1px solid #e5e7eb';
+      if(total>0){bg='#eff6ff';color='#1e40af';border='1px solid #bfdbfe'}
+      if(isSelected){bg='#3b82f6';color='#fff';border='1px solid #3b82f6'}
+      if(isToday&&!isSelected){border='2px solid #3b82f6'}
+      html+=`<div onclick="openDayDetails(${d})" style="background:${bg};color:${color};border:${border};border-radius:8px;padding:10px 4px;text-align:center;cursor:pointer;transition:0.15s;font-size:13px;font-weight:500" onmouseover="if(${!isSelected})this.style.transform='scale(1.05)'" onmouseout="if(${!isSelected})this.style.transform='scale(1)'">
+        <div>${d}</div>
+        ${total>0?`<div style="font-size:10px;margin-top:2px;opacity:0.8">${total}</div>`:''}
       </div>`;
     }
+    html+='</div>';
     calEl.innerHTML=html;
+    document.getElementById('selectedDayInfo').innerHTML='<div style="color:#9ca3af;text-align:center;font-size:13px">👆 Нажмите на день, чтобы посмотреть детали</div>';
 
-    // Инфо по выбранному дню
-    const dayInfo=selectedDay?byDay[selectedDay]:null;
-    const infoEl=document.getElementById('selectedDayInfo');
-    if(dayInfo){
-      const uniqueUsers=[...new Set(dayInfo.users)];
-      infoEl.innerHTML=`<b>День ${selectedDay}:</b> ${dayInfo.auth} авториз. (${uniqueUsers.length} уникальных) | ${dayInfo.anon} анонимных`;
-    }else{
-      infoEl.innerHTML='<div style="color:#9ca3af;text-align:center">Выберите день в календаре</div>';
-    }
-
-    // Сегодня на сайте
-    const today=new Date();today.setHours(0,0,0,0);
-    const todayEnd=today.getTime()+24*60*60*1000;
-    const todayVisits=monthVisits.filter(v=>v.startTime>=today.getTime()&&v.startTime<todayEnd);
-    const authVisits=todayVisits.filter(v=>v.isAuthorized);
-    const anonVisits=todayVisits.filter(v=>!v.isAuthorized);
-
+    const todayStart=new Date();todayStart.setHours(0,0,0,0);
+    const todayEnd=todayStart.getTime()+24*60*60*1000;
+    const todayVisits=monthVisits.filter(v=>v.startTime>=todayStart.getTime()&&v.startTime<todayEnd);
     const todayEl=document.getElementById('todayVisitsList');
-    let todayHtml='<div style="margin-bottom:12px"><b style="color:#10b981">👤 Авторизованные: '+authVisits.length+'</b></div>';
-    authVisits.forEach(v=>{
+    if(!todayVisits.length){todayEl.innerHTML='<div style="color:#9ca3af;text-align:center;padding:20px">Сегодня никто не заходил</div>';return}
+    todayEl.innerHTML=todayVisits.map(v=>{
       const user=allUsers.find(u=>u.id===v.userId);
-      todayHtml+=`<div style="padding:8px 12px;background:#f0fdf4;border-radius:6px;margin-bottom:4px;font-size:13px;display:flex;justify-content:space-between"><span>${user?.name||v.userId.slice(0,8)}</span><span style="color:#6b7280">${new Date(v.startTime).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span></div>`;
-    });
-    todayHtml+='<div style="margin:12px 0;border-top:1px solid #e5e7eb"></div>';
-    todayHtml+='<div style="margin-bottom:12px"><b style="color:#6b7280">👻 Анонимные: '+anonVisits.length+'</b></div>';
-    anonVisits.forEach(v=>{
-      todayHtml+=`<div style="padding:8px 12px;background:#f9fafb;border-radius:6px;margin-bottom:4px;font-size:13px;display:flex;justify-content:space-between"><span>Гость</span><span style="color:#6b7280">${new Date(v.startTime).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span></div>`;
-    });
-    todayEl.innerHTML=authVisits.length+anonVisits.length>0?todayHtml:'<div style="color:#9ca3af;text-align:center;padding:20px">Сегодня никто не заходил</div>';
+      const name=v.isAuthorized?(user?.name||v.userId.slice(0,8)):'Гость';
+      const plan=v.isAuthorized?(user?.plan?PLAN_NAMES[user.plan]:'Без подписки'):'';
+      const idShort=v.userId.slice(0,6).toUpperCase();
+      return `<div style="padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;font-size:13px">
+        <div style="display:flex;align-items:center;gap:8px;flex:1">
+          <span style="font-weight:600">${name}</span>
+          ${plan?`<span class="chat-dialog-plan ${user?.plan||'none'}" style="font-size:10px">${plan}</span>`:''}
+          <code style="font-size:10px;color:#9ca3af">#${idShort}</code>
+        </div>
+        <button class="ghost" style="padding:4px 8px;font-size:11px" onclick="showVisitDetails('${v.userId}','${name}',${v.startTime},${v.endTime||0})">🕒</button>
+      </div>`;
+    }).join('');
   }catch(e){console.error('Activity render error:',e)}
+}
+
+function openDayDetails(day){
+  const byDay=window._monthVisitsByDay||{};
+  const info=byDay[day];
+  if(!info){showToast('Нет посещений в этот день','info');return}
+  const year=calendarCurrentMonth.getFullYear();
+  const month=calendarCurrentMonth.getMonth();
+  const dateStr=day+'.'+(month+1)+'.'+year;
+  
+  const authVisits=info.visits.filter(v=>v.isAuthorized);
+  const anonVisits=info.visits.filter(v=>!v.isAuthorized);
+  
+  const grouped={};
+  info.visits.forEach(v=>{
+    const key=v.isAuthorized?v.userId:'anon';
+    if(!grouped[key])grouped[key]={visits:[],totalTime:0};
+    grouped[key].visits.push(v);
+    if(v.endTime)grouped[key].totalTime+=Math.floor((v.endTime-v.startTime)/60000);
+  });
+  
+  let html='<div style="max-height:60vh;overflow-y:auto">';
+  if(Object.keys(grouped).length){
+    html+='<h4 style="margin-bottom:8px;color:#10b981">👤 Авторизованные: '+authVisits.length+'</h4>';
+    Object.keys(grouped).filter(k=>k!=='anon').forEach(uid=>{
+      const user=allUsers.find(u=>u.id===uid);
+      const g=grouped[uid];
+      const plan=user?.plan?(PLAN_NAMES[user.plan]||user.plan):'Без подписки';
+      html+=`<div style="padding:10px;background:#f0fdf4;border-radius:8px;margin-bottom:6px;font-size:13px">
+        <div style="display:flex;justify-content:space-between"><b>${user?.name||uid.slice(0,8)}</b><span class="chat-dialog-plan ${user?.plan||'none'}">${plan}</span></div>
+        <div style="font-size:11px;color:#6b7280;margin-top:4px">Визитов: ${g.visits.length} • Время на сайте: ${g.totalTime} мин</div>
+      </div>`;
+    });
+    if(anonVisits.length){
+      html+='<div style="margin:12px 0;border-top:1px solid #e5e7eb"></div>';
+      html+='<h4 style="margin-bottom:8px;color:#6b7280">👻 Анонимные: '+anonVisits.length+'</h4>';
+      const anonGroup=grouped['anon'];
+      if(anonGroup){
+        html+=`<div style="padding:10px;background:#f9fafb;border-radius:8px;font-size:13px">
+          <div style="display:flex;justify-content:space-between"><b>Гости</b><span style="color:#6b7280;font-size:11px">${anonGroup.visits.length} визитов</span></div>
+          <div style="font-size:11px;color:#6b7280;margin-top:4px">Время на сайте: ${anonGroup.totalTime} мин</div>
+        </div>`;
+      }
+    }
+  }else{
+    html+='<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
+  }
+  html+='</div>';
+  
+  const modal=document.createElement('div');
+  modal.className='modal-bg active';
+  modal.style.zIndex='160';
+  modal.innerHTML=`<div class="modal" style="max-width:500px;position:relative"><button class="modal-close" onclick="this.closest('.modal-bg').remove()">✕</button><h3>📅 ${dateStr}</h3>${html}<div class="modal-actions"><button class="ghost" onclick="this.closest('.modal-bg').remove()">Закрыть</button></div></div>`;
+  modal.onclick=e=>{if(e.target===modal)modal.remove()};
+  document.body.appendChild(modal);
+}
+
+function showVisitDetails(uid,name,start,end){
+  const dur=end?Math.floor((end-start)/60000):'сейчас на сайте';
+  const modal=document.createElement('div');
+  modal.className='modal-bg active';
+  modal.style.zIndex='160';
+  modal.innerHTML=`<div class="modal" style="max-width:400px;position:relative"><button class="modal-close" onclick="this.closest('.modal-bg').remove()">✕</button><h3>🕒 ${name}</h3>
+    <div style="margin:16px 0;font-size:13px;color:#374151">
+      <div style="padding:8px;background:#f9fafb;border-radius:6px;margin-bottom:6px"><b>Зашёл:</b> ${new Date(start).toLocaleString('ru-RU')}</div>
+      ${end?`<div style="padding:8px;background:#f9fafb;border-radius:6px"><b>Вышел:</b> ${new Date(end).toLocaleString('ru-RU')}</div>`:''}
+      <div style="padding:8px;background:#eff6ff;border-radius:6px;margin-top:6px"><b>Время на сайте:</b> ${dur==='сейчас на сайте'?'сейчас на сайте':dur+' мин'}</div>
+    </div>
+    <div class="modal-actions"><button class="ghost" onclick="this.closest('.modal-bg').remove()">Закрыть</button></div></div>`;
+  modal.onclick=e=>{if(e.target===modal)modal.remove()};
+  document.body.appendChild(modal);
 }
 
 function selectCalendarDay(day){
@@ -1818,40 +1958,88 @@ setInterval(()=>{
 async function openPromoManager(){
   const modal=document.createElement('div');
   modal.className='modal-bg active';
+  modal.style.zIndex='160';
   modal.innerHTML=`
-    <div class="modal" style="max-width:600px;max-height:85vh;overflow-y:auto">
+    <div class="modal" style="max-width:600px;max-height:88vh;overflow-y:auto;position:relative">
+      <button class="modal-close" onclick="this.closest('.modal-bg').remove()">✕</button>
       <h3>🎟️ Управление промокодами</h3>
-      
-      <div style="background:#f0fdf4;padding:12px;border-radius:8px;margin-bottom:16px">
-        <h4 style="margin-bottom:8px">Создать промокод на продление</h4>
-        <div class="field" style="margin-bottom:8px"><label>Код (латиница)</label><input id="newPromoCode" placeholder="FRIEND2026"></div>
-        <div class="field" style="margin-bottom:8px"><label>Тип</label>
-          <select id="newPromoType">
+      <div style="background:#f0fdf4;padding:16px;border-radius:10px;margin:16px 0">
+        <h4 style="margin-bottom:12px;font-size:14px">Создать промокод</h4>
+        <div class="field" style="margin-bottom:10px"><label>Код (латиница)</label><input id="newPromoCode" placeholder="START2026" style="text-transform:uppercase"></div>
+        <div class="field" style="margin-bottom:10px"><label>Тип</label>
+          <select id="newPromoType" onchange="togglePromoFields()">
             <option value="extension">Продление подписки</option>
             <option value="discount">Скидка на оплату</option>
             <option value="free">Бесплатный период</option>
           </select>
         </div>
-        <div class="field" style="margin-bottom:8px"><label>Длительность (дней)</label><input id="newPromoDays" type="number" value="30"></div>
-        <div class="field" style="margin-bottom:8px"><label>Макс. использований (0 = безлим)</label><input id="newPromoMax" type="number" value="0"></div>
+        <div id="promoDaysField" class="field" style="margin-bottom:10px"><label>Длительность (дней)</label><input id="newPromoDays" type="number" value="30"></div>
+        <div id="promoDiscountField" class="field" style="margin-bottom:10px;display:none"><label>Размер скидки (%)</label><input id="newPromoDiscount" type="number" value="10" min="1" max="99"></div>
+        <div id="promoPlanField" class="field" style="margin-bottom:10px"><label>Тариф</label>
+          <select id="newPromoPlan">
+            <option value="any">Любой тариф</option>
+            <option value="start">Только Старт</option>
+            <option value="optimal">Только Оптимальный</option>
+            <option value="scale">Только Масштаб</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:10px"><label>Срок активации (дней, 0 = безлимит)</label><input id="newPromoValidDays" type="number" value="0"></div>
+        <div class="field" style="margin-bottom:10px"><label>Макс. использований (0 = безлим)</label><input id="newPromoMax" type="number" value="0"></div>
         <button onclick="createPromoCode()" style="width:100%;margin-top:8px">Создать промокод</button>
       </div>
-
-      <div style="background:#eff6ff;padding:12px;border-radius:8px;margin-bottom:16px">
-        <h4 style="margin-bottom:8px">Промокоды пользователей (для друзей)</h4>
-        <div id="userPromosList" style="max-height:200px;overflow-y:auto"></div>
-      </div>
-
       <div>
-        <h4 style="margin-bottom:8px">Активные промокоды</h4>
-        <div id="activePromosList" style="max-height:200px;overflow-y:auto"></div>
+        <h4 style="margin-bottom:8px;font-size:14px">Активные промокоды</h4>
+        <div id="activePromosList" style="max-height:300px;overflow-y:auto"></div>
       </div>
-
-      <div class="modal-actions"><button class="ghost" onclick="this.closest('.modal-bg').remove()">Закрыть</button></div>
     </div>`;
   modal.onclick=e=>{if(e.target===modal)modal.remove()};
   document.body.appendChild(modal);
   loadPromosForManager();
+}
+
+function togglePromoFields(){
+  const type=document.getElementById('newPromoType').value;
+  document.getElementById('promoDiscountField').style.display=type==='discount'?'flex':'none';
+  document.getElementById('promoDaysField').style.display=type==='discount'?'none':'flex';
+}
+
+async function loadPromosForManager(){
+  try{
+    const snap=await db.collection('promos').get();
+    const promos=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const activeList=document.getElementById('activePromosList');
+    if(!activeList)return;
+    if(!promos.length){activeList.innerHTML='<div style="color:#9ca3af;text-align:center;padding:20px">Нет промокодов</div>';return}
+    activeList.innerHTML=promos.map(p=>{
+      const validUntil=p.validUntil?new Date(p.validUntil).toLocaleDateString('ru-RU'):'безлимит';
+      const expired=p.validUntil&&Date.now()>p.validUntil;
+      return `<div style="padding:10px;background:${expired?'#fee2e2':'#fff'};border:1px solid ${expired?'#fecaca':'#e5e7eb'};border-radius:8px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <b style="font-size:13px">${p.code}</b>
+          <div style="color:#6b7280;margin-top:2px">${p.type==='discount'?`Скидка ${p.discount}% на ${p.plan==='any'?'любой':PLAN_NAMES[p.plan]} тариф`:p.type==='free'?`Бесплатно ${p.days} дн.`:`Продление ${p.days} дн.`}</div>
+          <div style="color:#9ca3af;font-size:11px;margin-top:2px">Исп: ${p.usedCount||0}/${p.maxUses||'∞'} • Активация до: ${validUntil}</div>
+        </div>
+        <button class="danger" style="padding:4px 8px;font-size:11px" onclick="deletePromo('${p.id}')">Удалить</button>
+      </div>`;
+    }).join('');
+  }catch(e){console.error(e)}
+}
+
+async function createPromoCode(){
+  const code=document.getElementById('newPromoCode').value.trim().toUpperCase();
+  const type=document.getElementById('newPromoType').value;
+  const days=parseInt(document.getElementById('newPromoDays').value)||30;
+  const discount=parseInt(document.getElementById('newPromoDiscount').value)||0;
+  const plan=document.getElementById('newPromoPlan').value;
+  const validDays=parseInt(document.getElementById('newPromoValidDays').value)||0;
+  const maxUses=parseInt(document.getElementById('newPromoMax').value)||0;
+  if(!code){showToast('Введите код','error');return}
+  const validUntil=validDays>0?Date.now()+validDays*24*60*60*1000:null;
+  try{
+    await db.collection('promos').add({code,type,days,discount,plan,maxUses,validUntil,usedCount:0,createdBy:currentUser?.uid||'admin',createdAt:Date.now()});
+    showToast('Промокод создан','success');
+    loadPromosForManager();
+  }catch(e){showToast('Ошибка: '+e.message,'error')}
 }
 
 async function loadPromosForManager(){
@@ -1935,7 +2123,7 @@ async function applyPromoAtRegister(code,userUid){
     const friendDoc=await db.collection('users').doc(friendUid).get();
     if(friendDoc.exists){
       const friendData=friendDoc.data();
-      if(!friendData.friendPromoUsed||friendData.friendPromoUsed<1){
+     if(!friendData.friendPromoUsed){
         // Друг получает скидку 10%
         await db.collection('users').doc(userUid).update({friendDiscount:0.1,friendDiscountExpiry:Date.now()+90*24*60*60*1000});
         
@@ -1949,10 +2137,10 @@ async function applyPromoAtRegister(code,userUid){
           read:false
         });
         
-        await db.collection('users').doc(friendUid).update({friendPromoUsed:(friendData.friendPromoUsed||0)+1});
+        await db.collection('users').doc(friendUid).update({friendPromoUsed:true});
         return{success:true,message:'Промокод друга применён! Скидка 10% на 3 месяца'};
       }else{
-        return{success:false,message:'Этот друг уже использовал свой промокод'};
+        return{success:false,message:'Этот промокод уже был использован — он действует только 1 раз на 1 аккаунт'};
       }
     }
   }
