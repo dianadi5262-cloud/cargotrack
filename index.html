@@ -274,8 +274,31 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 .chat-widget{position:fixed;bottom:20px;right:20px;z-index:250}
 .chat-widget-btn{width:56px;height:56px;border-radius:50%;background:#3b82f6;color:#fff;border:none;font-size:24px;box-shadow:0 4px 12px rgba(59,130,246,0.4);transition:0.2s}
 .chat-widget-btn:hover{transform:scale(1.05);background:#2563eb}
-@media(max-width:768px){.sidebar{width:0;overflow:hidden;transition:0.3s}.sidebar.open{width:240px}.main-content{margin-left:0}.mobile-menu-btn{display:block!important}.container{margin:10px auto;padding:0 8px}.card{padding:12px;margin-bottom:12px}input,select,button{padding:12px;font-size:16px}.calc-grid{grid-template-columns:1fr 1fr}.admin-stats{grid-template-columns:1fr 1fr}.pricing-grid{grid-template-columns:1fr}.landing-hero h1{font-size:24px}.landing-hero p{font-size:15px}.feature-grid{grid-template-columns:1fr}.how-it-works{padding:24px}.step{flex-direction:column;align-items:flex-start;gap:8px}}
-.mobile-menu-btn{display:none;background:none;border:none;color:#fff;font-size:24px}
+@media(max-width:768px){
+  .sidebar{width:240px;transform:translateX(0);transition:transform 0.3s;box-shadow:4px 0 20px rgba(0,0,0,0.3)}
+  .sidebar.closed{transform:translateX(-100%)}
+  .sidebar-close-btn{display:block!important}
+  .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:39}
+  .sidebar-overlay.active{display:block}
+  .main-content{margin-left:0;width:100%}
+  .mobile-menu-btn{display:block!important}
+  .container{margin:10px auto;padding:0 8px}
+  .card{padding:12px;margin-bottom:12px}
+  input,select,button{padding:12px;font-size:16px}
+  .calc-grid{grid-template-columns:1fr 1fr}
+  .admin-stats{grid-template-columns:1fr 1fr}
+  .pricing-grid{grid-template-columns:1fr}
+  .landing-hero h1{font-size:24px}
+  .landing-hero p{font-size:15px}
+  .feature-grid{grid-template-columns:1fr}
+  .how-it-works{padding:24px}
+  .step{flex-direction:column;align-items:flex-start;gap:8px}
+}
+.sidebar-close-btn{display:none;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:0 4px}
+.sidebar-header{display:flex;justify-content:space-between;align-items:center}
+    .mobile-menu-btn{display:none;background:none;border:none;color:#fff;font-size:24px}
+    .sidebar-close-btn{display:none;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:0 4px}
+.sidebar-header{display:flex;justify-content:space-between;align-items:center}
 </style>
 </head>
 <body>
@@ -336,8 +359,15 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 </div>
 
 <div class="app-layout" id="appLayout">
-  <nav class="sidebar" id="sidebar"><div class="sidebar-header" onclick="handleLogoClick()">📦 CargoTrack</div><ul class="sidebar-nav" id="sidebarNav"></ul></nav>
-  <div class="main-content">
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <span onclick="handleLogoClick()" style="cursor:pointer">📦 CargoTrack</span>
+    <button class="sidebar-close-btn" onclick="closeSidebar()">✕</button>
+  </div>
+  <ul class="sidebar-nav" id="sidebarNav"></ul>
+</nav>
+    <div class="main-content">
 <div class="top-header">
   <div style="display:flex;align-items:center;gap:12px">
     <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
@@ -783,8 +813,14 @@ function showSection(section){
   document.getElementById('section'+section.charAt(0).toUpperCase()+section.slice(1)).classList.add('active');
   const navMap={profile:'navProfile',workspace:'navWorkspace',admin:'navAdmin',subscriptions:'navSubscriptions',chat:'navChat',feedback:'navFeedback'};
   if(navMap[section])document.getElementById(navMap[section])?.classList.add('active');
-  updateHeaderTitle();document.getElementById('sidebar').classList.remove('open');
-  if(section==='workspace')renderWorkspace();
+  updateHeaderTitle();
+  if(window.innerWidth<=768){
+    document.getElementById('sidebar').classList.add('closed');
+    const ov=document.getElementById('sidebarOverlay');if(ov)ov.classList.remove('active');
+  }else{
+    document.getElementById('sidebar').classList.remove('open');
+  }
+    if(section==='workspace')renderWorkspace();
   if(section==='admin')loadAdminData().then(()=>{renderAdminDashboard();renderAdminChats()});
   if(section==='profile')updateProfileDisplay();
   if(section==='subscriptions')updateSubscriptionsDisplay();
@@ -792,11 +828,35 @@ function showSection(section){
   if(section==='feedback')updateFeedbackAccess();
 }
 
-function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open')}
-function updateHeaderTitle(){
-  const titles={profile:'Личный кабинет',workspace:(userData&&userData.email===ADMIN_EMAIL)?'Рабочая среда':'Рабочая среда — '+userName,subscriptions:'Подписки',chat:'Поддержка',feedback:'Обратная связь',admin:'Админ-панель'};
-  const active=document.querySelector('.section.active');
-  if(active){const id=active.id.replace('section','').toLowerCase();document.getElementById('pageTitle').textContent=titles[id]||''}
+function toggleSidebar(){
+  const sb=document.getElementById('sidebar');
+  const overlay=document.getElementById('sidebarOverlay');
+  if(window.innerWidth<=768){
+    sb.classList.toggle('closed');
+    overlay.classList.toggle('active',!sb.classList.contains('closed'));
+  }else{
+    sb.classList.toggle('open');
+  }
+}
+function closeSidebar(){
+  const sb=document.getElementById('sidebar');
+  const overlay=document.getElementById('sidebarOverlay');
+  if(window.innerWidth<=768){
+    sb.classList.add('closed');
+    overlay.classList.remove('active');
+  }else{
+    sb.classList.remove('open');
+  }
+}
+function openSidebar(){
+  const sb=document.getElementById('sidebar');
+  const overlay=document.getElementById('sidebarOverlay');
+  if(window.innerWidth<=768){
+    sb.classList.remove('closed');
+    overlay.classList.add('active');
+  }else{
+    sb.classList.add('open');
+  }
 }
 
 function updateProfileDisplay(){
