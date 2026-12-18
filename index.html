@@ -782,11 +782,7 @@ function showSection(section){
   if(navMap[section])document.getElementById(navMap[section])?.classList.add('active');
   updateHeaderTitle();
   if(window.innerWidth<=768){
-    document.getElementById('sidebar').classList.add('closed');
-    const ov=document.getElementById('sidebarOverlay');if(ov)ov.classList.remove('active');
-  }else{
-    document.getElementById('sidebar').classList.remove('open');
-  }
+   closeSidebar();
   if(section==='workspace')renderWorkspace();
   if(section==='admin')loadAdminData().then(()=>{renderAdminDashboard();renderAdminChats()});
   if(section==='profile')updateProfileDisplay();
@@ -796,15 +792,27 @@ function showSection(section){
 }
 
 function toggleSidebar(){
-  const sb=document.getElementById('sidebar');
-  const overlay=document.getElementById('sidebarOverlay');
-  if(window.innerWidth<=768){
-    sb.classList.toggle('closed');
-    overlay.classList.toggle('active',!sb.classList.contains('closed'));
-  }else{
-    sb.classList.toggle('open');
-  }
+const sb=document.getElementById('sidebar');
+const ov=document.getElementById('sidebarOverlay');
+sb.classList.toggle('closed');
+if(window.innerWidth<=768){
+ov.classList.toggle('active',!sb.classList.contains('closed'));
 }
+}
+    
+function closeSidebar(){
+const sb=document.getElementById('sidebar');
+const ov=document.getElementById('sidebarOverlay');
+sb.classList.add('closed');
+if(ov)ov.classList.remove('active');
+}
+function openSidebar(){
+const sb=document.getElementById('sidebar');
+const ov=document.getElementById('sidebarOverlay');
+sb.classList.remove('closed');
+if(window.innerWidth<=768&&ov)ov.classList.add('active');
+}
+    
 function closeSidebar(){
   const sb=document.getElementById('sidebar');
   const overlay=document.getElementById('sidebarOverlay');
