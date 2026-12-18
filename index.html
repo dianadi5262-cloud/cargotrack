@@ -693,7 +693,7 @@ function showApp(){
   showSection('workspace');
   updateHeaderButton();
   loadUnreadMessagesCount();
-      attachNotificationsListener();
+      try{attachNotificationsListener()}catch(e){console.log('Notifications listener skipped:',e)}
 }
 
 function updateHeaderButton(){
@@ -1605,11 +1605,6 @@ function openMonthRevenueDetails(){
   document.body.appendChild(modal);
 }
 
-function changeCalendarMonth(delta){
-  calendarCurrentMonth=new Date(calendarCurrentMonth.getFullYear(),calendarCurrentMonth.getMonth()+delta,1);
-  renderActivityTab();
-}
-
 let calendarCurrentMonth=new Date(2026,11,1);
 let selectedDay=null;
 
@@ -1904,7 +1899,7 @@ function filterUsers(){renderUsersTable()}
 
 async function changeUserPlan(userId){
   const user=allUsers.find(u=>u.id===userId);if(!user)return;
-  const choice=prompt('Назначить тариф на 30 дней:\nstart (50), optimal (250), scale (1000), none (снять)',user.plan||'start');
+ const choice=prompt('Назначить тариф на 30 дней:\nstart (50), optimal (250), scale (1000), none (снять)',user.plan||'start');
   if(!choice)return;
   const np=choice.trim().toLowerCase();
   if(!['start','optimal','scale','none'].includes(np)){showToast('Неверный тариф','error');return}
@@ -2012,7 +2007,7 @@ setInterval(()=>{
       }
     }).catch(()=>{});
   }
-},1000);
+},3000);
 
 // ===== СИСТЕМА ПРОМОКОДОВ =====
 async function openPromoManager(){
@@ -2097,42 +2092,6 @@ async function createPromoCode(){
   const validUntil=validDays>0?Date.now()+validDays*24*60*60*1000:null;
   try{
     await db.collection('promos').add({code,type,days,discount,plan,maxUses,validUntil,usedCount:0,createdBy:currentUser?.uid||'admin',createdAt:Date.now()});
-    showToast('Промокод создан','success');
-    loadPromosForManager();
-  }catch(e){showToast('Ошибка: '+e.message,'error')}
-}
-
-async function loadPromosForManager(){
-  try{
-    const snap=await db.collection('promos').get();
-    const promos=snap.docs.map(d=>({id:d.id,...d.data()}));
-    const activeList=document.getElementById('activePromosList');
-    if(activeList){
-      activeList.innerHTML=promos.length?promos.map(p=>`
-        <div style="padding:8px;background:#fff;border:1px solid #e5e7eb;border-radius:6px;margin-bottom:4px;font-size:12px;display:flex;justify-content:space-between;align-items:center">
-          <div><b>${p.code}</b> — ${p.type==='extension'?'Продление':p.type==='discount'?'Скидка':'Бесплатно'} на ${p.days}д | Исп: ${p.usedCount||0}/${p.maxUses||'∞'}</div>
-          <button class="danger" style="padding:4px 8px;font-size:11px" onclick="deletePromo('${p.id}')">Удалить</button>
-        </div>`).join(''):'<div style="color:#9ca3af">Нет промокодов</div>';
-    }
-    const userList=document.getElementById('userPromosList');
-    if(userList){
-      userList.innerHTML=allUsers.length?allUsers.map(u=>`
-        <div style="padding:8px;background:#fff;border:1px solid #e5e7eb;border-radius:6px;margin-bottom:4px;font-size:12px;display:flex;justify-content:space-between;align-items:center">
-          <div><b>${u.name||u.email?.split('@')[0]}</b> — код: <b style="color:#3b82f6">FRIEND-${u.id.slice(0,6).toUpperCase()}</b></div>
-          <span style="color:#6b7280">Использовано: ${u.friendPromoUsed||0}</span>
-        </div>`).join(''):'<div style="color:#9ca3af">Нет пользователей</div>';
-    }
-  }catch(e){console.error(e)}
-}
-
-async function createPromoCode(){
-  const code=document.getElementById('newPromoCode').value.trim().toUpperCase();
-  const type=document.getElementById('newPromoType').value;
-  const days=parseInt(document.getElementById('newPromoDays').value)||30;
-  const maxUses=parseInt(document.getElementById('newPromoMax').value)||0;
-  if(!code){showToast('Введите код','error');return}
-  try{
-    await db.collection('promos').add({code,type,days,maxUses,usedCount:0,createdBy:currentUser?.uid||'admin',createdAt:Date.now()});
     showToast('Промокод создан','success');
     loadPromosForManager();
   }catch(e){showToast('Ошибка: '+e.message,'error')}
