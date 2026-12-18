@@ -828,6 +828,12 @@ function showSection(section){
   if(section==='feedback')updateFeedbackAccess();
 }
 
+    function updateHeaderTitle(){
+  const titles={profile:'Личный кабинет',workspace:(userData&&userData.email===ADMIN_EMAIL)?'Рабочая среда':'Рабочая среда — '+userName,subscriptions:'Подписки',chat:'Поддержка',feedback:'Обратная связь',admin:'Админ-панель'};
+  const active=document.querySelector('.section.active');
+  if(active){const id=active.id.replace('section','').toLowerCase();document.getElementById('pageTitle').textContent=titles[id]||'Рабочая среда'}
+}
+    
 function toggleSidebar(){
   const sb=document.getElementById('sidebar');
   const overlay=document.getElementById('sidebarOverlay');
