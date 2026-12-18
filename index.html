@@ -598,7 +598,8 @@ let editingTrackId=null,activeNameFilter='',editingPhotoId=null;
 let allUsers=[],allTickets=[],allChats={},allPayments=[],adminUserStats={};
 let currentChatUserId=null,userName='',userEmail='',userPlan=null,userHasSubscription=false,userIsAuthorized=false,userSubscriptionExpired=false,userPlanExpiryDate=null,userPlanStartDate=null;
 const scannerState={};let sheetsListenerUnsub=null,userChatUnsub=null,adminChatsUnsub=null;
-
+let isSectionChanging=false;
+    
 function getLastActiveKey(uid){return 'cargotrack_last_active_'+uid}
 function touchActivity(uid){if(uid)localStorage.setItem(getLastActiveKey(uid),String(Date.now()))}
 
@@ -696,6 +697,11 @@ function showApp(){
       try{attachNotificationsListener()}catch(e){console.log('Notifications listener skipped:',e)}
 }
 
+    // Инициализация сайдбара для мобильных
+if(window.innerWidth<=768){
+  document.getElementById('sidebar').classList.add('closed');
+}
+    
 function updateHeaderButton(){
   const btn=document.getElementById('headerLoginBtn');
   if(currentUser&&userData){btn.textContent='👤 '+userName;btn.onclick=()=>showSection('profile')}
@@ -802,9 +808,11 @@ function buildSidebar(){
 }
 
 function showSection(section){
-  if(!currentUser&&section!=='subscriptions'){openAuthModal();return}
+  if(isSectionChanging)return;
+  isSectionChanging=true;
+  setTimeout(()=>{isSectionChanging=false},300);
   
-  // УБРАНА проверка подписки для workspace — теперь рабочая среда доступна всегда авторизованному
+  if(!currentUser&&section!=='subscriptions'){openAuthModal();return}
   if(section==='admin'&&!(userData&&userData.email===ADMIN_EMAIL))return;
   if(section==='feedback'&&!userIsAuthorized){showToast('Авторизируйтесь','error');return}
   
@@ -820,7 +828,7 @@ function showSection(section){
   }else{
     document.getElementById('sidebar').classList.remove('open');
   }
-    if(section==='workspace')renderWorkspace();
+  if(section==='workspace')renderWorkspace();
   if(section==='admin')loadAdminData().then(()=>{renderAdminDashboard();renderAdminChats()});
   if(section==='profile')updateProfileDisplay();
   if(section==='subscriptions')updateSubscriptionsDisplay();
@@ -907,8 +915,8 @@ function updateProfileDisplay(){
 
 function saveProfileName(){if(!currentUser)return;const n=document.getElementById('profileName').value.trim();if(!n)return showToast('Введите имя','error');db.collection('users').doc(currentUser.uid).update({name:n});userData.name=n;userName=n;updateHeaderTitle();document.getElementById('userNameDisplay').textContent=userName;updateHeaderButton();showToast('Имя сохранено','success')}
 
-function setSync(state){const el=document.getElementById('syncIndicator');if(state==='online'){el.textContent='🟢 Синхронизировано';el.className='sync-indicator online'}if(state==='syncing'){el.textContent='🟡 Сохранение...';el.className='sync-indicator syncing'}if(state==='offline'){el.textContent='🔴 Офлайн';el.className='sync-indicator offline'}}
-
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+    
 function attachSheetsListener(){
   if(!currentUser)return;
   if(sheetsListenerUnsub){sheetsListenerUnsub();sheetsListenerUnsub=null}
@@ -1616,7 +1624,6 @@ let selectedDay=null;
 
 function changeCalendarMonth(delta){
   calendarCurrentMonth=new Date(calendarCurrentMonth.getFullYear(),calendarCurrentMonth.getMonth()+delta,1);
-  selectedDay=null;
   renderActivityTab();
 }
 
