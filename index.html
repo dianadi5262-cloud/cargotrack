@@ -277,15 +277,63 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 .status-filter-summary{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .status-filter-chip{border:1px solid #dbe3ee;background:#f8fafc;color:#334155;border-radius:999px;padding:6px 11px;font-size:12px}
 .status-filter-chip b{margin-left:4px;color:#1d4ed8}
-#visitsCalendar{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px!important}
-.calendar-day{min-height:66px;background:#fff;border:1px solid #e8edf5;border-radius:11px;padding:8px 4px;text-align:center;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
-.calendar-day:hover{transform:translateY(-2px);box-shadow:0 5px 14px rgba(15,23,42,.08);border-color:#93c5fd}
+#visitsCalendar{
+  display:grid!important;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:5px!important;
+  max-width:620px;
+  margin:0 auto 16px;
+}
+.calendar-day{
+  min-height:48px;
+  background:#fff;
+  border:1px solid #e8edf5;
+  border-radius:8px;
+  padding:5px 3px;
+  text-align:center;
+  cursor:pointer;
+  transition:background .15s,border-color .15s,box-shadow .15s;
+  font-size:13px;
+}
+.calendar-day:hover{
+  background:#dbeafe!important;
+  border-color:#60a5fa!important;
+  box-shadow:0 2px 7px rgba(37,99,235,.13);
+}
 .calendar-day.today{border:2px solid #3b82f6}
-.calendar-day.selected{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important;box-shadow:0 5px 14px rgba(37,99,235,.22)}
-.calendar-day.has-visits{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
-.calendar-day .day-count{font-size:10px;margin-top:5px;opacity:.8}
-.calendar-weekday{font-size:11px;color:#64748b;font-weight:700;text-align:center;padding:8px 0}
-#selectedDayInfo{border:1px solid #e5eaf2;background:#f8fafc!important;border-radius:12px!important}
+.calendar-day.selected{
+  background:#2563eb!important;
+  color:#fff!important;
+  border-color:#2563eb!important;
+  box-shadow:0 3px 8px rgba(37,99,235,.2);
+}
+.calendar-day.has-visits{
+  background:#eff6ff;
+  border-color:#bfdbfe;
+  color:#1e40af;
+}
+.calendar-day .day-count{
+  font-size:9px;
+  margin-top:3px;
+  opacity:.8;
+}
+.calendar-weekday{
+  font-size:10px;
+  color:#64748b;
+  font-weight:700;
+  text-align:center;
+  padding:5px 0;
+}
+#selectedDayInfo{
+  border:1px solid #e5eaf2;
+  background:#f8fafc!important;
+  border-radius:12px!important;
+}
+@media(max-width:768px){
+  #visitsCalendar{gap:3px!important}
+  .calendar-day{min-height:42px;padding:4px 2px;font-size:12px}
+  .calendar-day .day-count{font-size:8px}
+}
 @media(max-width:768px){.sidebar{width:min(290px,86vw)}.sidebar-close-btn{display:block!important}.calendar-day{min-height:54px;padding:6px 2px}.calendar-day .day-count{font-size:9px}}
 .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:39}
 .sidebar-overlay.active{display:block}
@@ -345,12 +393,29 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
   </div>
 </div>
 <div class="modal-overlay" id="guestAuthModal">
-  <div class="modal-box" style="padding:28px">
+  <div class="modal-box" style="padding:30px;max-width:390px;text-align:center;position:relative">
     <button class="modal-close" onclick="closeGuestAuth()">✕</button>
-    <div style="font-size:44px;margin-bottom:8px">👤</div>
-    <h3 style="font-size:18px;margin-bottom:16px">Вход в CargoTrack</h3>
-    <button class="btn-google" onclick="loginWithGoogle()" style="width:100%;padding:14px;font-size:15px;margin-bottom:14px">Войти через Google</button>
 
+    <div style="width:64px;height:64px;margin:0 auto 16px;border-radius:20px;background:linear-gradient(135deg,#dbeafe,#eff6ff);display:flex;align-items:center;justify-content:center;font-size:32px">
+      📦
+    </div>
+
+    <h3 style="font-size:23px;font-weight:750;color:#1e293b;margin-bottom:8px">
+      Добро пожаловать в CargoTrack
+    </h3>
+
+    <p style="font-size:13px;color:#64748b;line-height:1.5;margin-bottom:22px">
+      Войдите через Google, чтобы управлять заказами и пользоваться всеми возможностями сервиса.
+    </p>
+
+    <button class="btn-google" onclick="loginWithGoogle()" style="width:100%;padding:14px;font-size:15px;margin-bottom:14px;border-radius:10px">
+      <span style="margin-right:8px">G</span> Войти через Google
+    </button>
+
+    <div style="border-top:1px solid #e5e7eb;padding-top:14px">
+      <label style="font-size:12px;color:#6b7280;display:block;margin-bottom:6px;text-align:left">Промокод (если есть)</label>
+      <input id="registerPromoCode" placeholder="FRIEND-XXXXXX или промо админа" style="width:100%;padding:10px 12px;font-size:13px;border:1px solid #d1d5db;border-radius:8px">
+    </div>
   </div>
 </div>
 <div class="app-layout" id="appLayout">
@@ -401,7 +466,9 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
           <code id="myFriendPromo" style="background:#fff;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:600;color:#3b82f6;flex:1">—</code>
           <button class="ghost" onclick="copyMyPromo()">📋 Копировать</button>
         </div>
-        <div style="margin-top:8px;font-size:12px;color:#6b7280">Использовано: <b id="promoUsedCount">0</b> раз | Скидка другу: 10% на 3 месяца</div>
+       <div style="margin-top:8px;font-size:12px;color:#6b7280">
+  Использовано: <b id="promoUsedCount">0</b> раз
+</div>
       </div>
       <button id="goToWorkspaceBtn" style="margin-top:16px;width:100%" onclick="showSection('workspace')">💼 Перейти в рабочую среду</button>
     </div></div></div>
@@ -1459,7 +1526,9 @@ async function loadAdminData(){
     allTickets=tSnap.docs.map(d=>({id:d.id,...d.data()}));
     allChats={};
     cSnap.docs.forEach(d=>{const data=d.data();if(!data.userId)return;if(!allChats[data.userId])allChats[data.userId]=[];allChats[data.userId].push({id:d.id,...data})});
-    allPayments=pSnap.docs.map(d=>({id:d.id,...d.data()}));
+    allPayments=pSnap.docs
+  .map(d=>({id:d.id,...d.data()}))
+  .filter(isPaymentVisible);
     const sheetsByUser={};
     sSnap.docs.forEach(d=>{const s={id:d.id,...d.data()};if(!sheetsByUser[s.userId])sheetsByUser[s.userId]=[];sheetsByUser[s.userId].push(s)});
     adminUserStats={};
@@ -1606,26 +1675,70 @@ async function renderActivityTab(){
 
     const todayStart=new Date();todayStart.setHours(0,0,0,0);
     const todayEnd=todayStart.getTime()+24*60*60*1000;
-    const todayVisits=monthVisits.filter(v=>v.startTime>=todayStart.getTime()&&v.startTime<todayEnd);
-    const todayEl=document.getElementById('todayVisitsList');
-    if(!todayVisits.length){todayEl.innerHTML='<div style="color:#9ca3af;text-align:center;padding:20px">Сегодня никто не заходил</div>';return}
-    todayEl.innerHTML=todayVisits.map(v=>{
+   const todayVisits=monthVisits.filter(v=>v.startTime>=todayStart.getTime()&&v.startTime<todayEnd);
+const todayEl=document.getElementById('todayVisitsList');
+
+if(!todayVisits.length){
+  todayEl.innerHTML='<div style="color:#9ca3af;text-align:center;padding:20px">Сегодня никто не заходил</div>';
+}else{
+  const groupedToday={};
+
+  todayVisits.forEach(v=>{
+    const key=v.isAuthorized?v.userId:'anonymous';
+    if(!groupedToday[key]){
       const user=allUsers.find(u=>u.id===v.userId);
-      const name=v.isAuthorized?(user?.name||v.userId.slice(0,8)):'Гость';
-      const plan=v.isAuthorized?(user?.plan?PLAN_NAMES[user.plan]:'Без подписки'):'';
-      const idShort=v.userId.slice(0,6).toUpperCase();
-      return `<div style="padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;font-size:13px">
-        <div style="display:flex;align-items:center;gap:8px;flex:1">
-          <span style="font-weight:600">${name}</span>
-          ${plan?`<span class="chat-dialog-plan ${user?.plan||'none'}" style="font-size:10px">${plan}</span>`:''}
-          <code style="font-size:10px;color:#9ca3af">#${idShort}</code>
-        </div>
-        <button class="ghost" style="padding:4px 8px;font-size:11px" onclick="showVisitDetails('${v.userId}','${name}',${v.startTime},${v.endTime||0})">🕒</button>
-      </div>`;
-    }).join('');
+      groupedToday[key]={
+        name:v.isAuthorized?(user?.name||v.userId.slice(0,8)):'Гость',
+        visits:[],
+        totalTime:0
+      };
+    }
+    groupedToday[key].visits.push(v);
+    if(v.endTime)groupedToday[key].totalTime+=Math.floor((v.endTime-v.startTime)/60000);
+  });
+
+  todayEl.innerHTML=Object.entries(groupedToday).map(([uid,g])=>`
+    <div style="padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;font-size:13px">
+      <span style="font-weight:600">${g.name}</span>
+      <button class="ghost" title="Информация о посещениях"
+        style="width:28px;height:28px;padding:0;border-radius:50%;font-weight:700"
+        onclick="showTodayVisitInfo('${uid}')">i</button>
+    </div>
+  `).join('');
+
+  window._todayVisitsGrouped=groupedToday;
+}
   }catch(e){console.error('Activity render error:',e)}
 }
 
+    function showTodayVisitInfo(uid){
+  const g=window._todayVisitsGrouped?.[uid];
+  if(!g)return;
+
+  const html=`
+    <div style="padding:12px;background:#f8fafc;border-radius:10px;margin-top:12px">
+      <div style="margin-bottom:8px"><b>Пользователь:</b> ${g.name}</div>
+      <div style="margin-bottom:8px"><b>Количество визитов:</b> ${g.visits.length}</div>
+      <div><b>Общее время на сайте:</b> ${g.totalTime} мин</div>
+    </div>
+  `;
+
+  const modal=document.createElement('div');
+  modal.className='modal-bg active';
+  modal.style.zIndex='170';
+  modal.innerHTML=`
+    <div class="modal" style="max-width:380px;position:relative">
+      <button class="modal-close" onclick="this.closest('.modal-bg').remove()">✕</button>
+      <h3>ℹ️ Информация о посещениях</h3>
+      ${html}
+      <div class="modal-actions">
+        <button class="ghost" onclick="this.closest('.modal-bg').remove()">Закрыть</button>
+      </div>
+    </div>`;
+  modal.onclick=e=>{if(e.target===modal)modal.remove()};
+  document.body.appendChild(modal);
+}
+    
 function openDayDetails(day){
   const byDay=window._monthVisitsByDay||{};
   const info=byDay[day];
@@ -1658,12 +1771,17 @@ function openDayDetails(day){
       html+='<div style="margin:12px 0;border-top:1px solid #e5e7eb"></div>';
       html+='<h4 style="margin-bottom:8px;color:#6b7280">👻 Анонимные: '+anonVisits.length+'</h4>';
       const anonGroup=grouped['anon'];
-      if(anonGroup){
-        html+=`<div style="padding:10px;background:#f9fafb;border-radius:8px;font-size:13px">
-          <div style="display:flex;justify-content:space-between"><b>Гости</b><span style="color:#6b7280;font-size:11px">${anonGroup.visits.length} визитов</span></div>
-          <div style="font-size:11px;color:#6b7280;margin-top:4px">Время на сайте: ${anonGroup.totalTime} мин</div>
-        </div>`;
-      }
+   if(anonGroup){
+  html+=`<div style="padding:10px;background:#f0fdf4;border-radius:8px;margin-bottom:6px;font-size:13px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <b>Гости</b>
+      <span class="chat-dialog-plan none">Анонимные</span>
+    </div>
+    <div style="font-size:11px;color:#6b7280;margin-top:4px">
+      Визитов: ${anonGroup.visits.length} • Время на сайте: ${anonGroup.totalTime} мин
+    </div>
+  </div>`;
+}
     }
   }else{
     html+='<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
@@ -1708,7 +1826,21 @@ async function openWeekRevenueDetails(){
     html+=`<div style="padding:10px;background:#f9fafb;border-radius:6px;margin-bottom:6px;font-size:13px">
       <div style="display:flex;justify-content:space-between"><b>${user?.name||p.userName||'Неизвестно'}</b><b style="color:#10b981">${p.amount} ₽</b></div>
       <div style="color:#6b7280;font-size:11px;margin-top:4px">Тариф: ${p.plan||'—'} | ${new Date(p.createdAt).toLocaleString('ru-RU')}</div>
-      <div style="font-size:11px;margin-top:2px">Промо друга: ${p.friendPromo?'✅':'—'} | Промо админа: ${p.adminPromo?'✅':'—'}</div>
+      <div style="text-align:right;margin-top:7px">
+  <button class="danger" style="padding:4px 9px;font-size:11px"
+    onclick="if(confirm('Убрать эту оплату из CRM и расчётов?')){hidePaymentFromCRM('${p.id}');this.closest('.modal-bg').remove();openWeekRevenueDetails()}">
+    🗑 Удалить из CRM
+  </button>
+</div>
+      <div style="font-size:11px;margin-top:2px">
+  Промо друга: ${p.friendPromo?'✅':'—'} | Промо админа: ${p.adminPromo?'✅':'—'}
+</div>
+<div style="text-align:right;margin-top:8px">
+  <button class="danger" style="padding:5px 10px;font-size:11px"
+    onclick="if(confirm('Удалить оплату только из CRM?')){hidePaymentFromCRM('${p.id}');this.closest('.modal-bg').remove();openWeekRevenueDetails()}">
+    🗑 Удалить
+  </button>
+</div>
     </div>`;
   });
   html+='</div>';
@@ -2184,6 +2316,30 @@ function attachUserProfileListener(){
 }
 
 initPhotoUpload();
+
+// Список оплат, скрытых только в этой CRM
+window.cargoHiddenPaymentIds = JSON.parse(
+  localStorage.getItem('cargoHiddenPaymentIds') || '[]'
+);
+
+function hidePaymentFromCRM(paymentId){
+  if(!paymentId)return;
+
+  if(!window.cargoHiddenPaymentIds.includes(paymentId)){
+    window.cargoHiddenPaymentIds.push(paymentId);
+    localStorage.setItem(
+      'cargoHiddenPaymentIds',
+      JSON.stringify(window.cargoHiddenPaymentIds)
+    );
+  }
+
+  allPayments = allPayments.filter(p=>p.id!==paymentId);
+
+  renderAdminDashboard();
+  renderActivityTab();
+  showToast('Оплата удалена из CRM','success');
+}
+    
 </script>
 </body>
 </html>
