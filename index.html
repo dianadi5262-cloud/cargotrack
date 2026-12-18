@@ -9,7 +9,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-
 <style>
 * { user-select: none !important; -webkit-user-select: none !important; cursor: default !important; }
 input, textarea, select, button, .photo-upload-btn, .track-cell, .st-btn, .delete-btn, .sheet-tab, a, .btn-plan, .btn-login, .modal-close, .chat-widget-btn, .landing-logo, .sidebar-header, .copy-email-btn { 
@@ -18,10 +17,8 @@ input, textarea, select, button, .photo-upload-btn, .track-cell, .st-btn, .delet
     cursor: pointer !important; 
 }
 input, textarea { cursor: text !important; }
-
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fa;color:#222;font-size:14px;min-height:100vh;display:flex;flex-direction:column}
-
 .landing-header{display:flex;justify-content:space-between;align-items:center;padding:16px 32px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:50}
 .landing-logo{font-size:20px;font-weight:700;color:#1f2937}
 .btn-login{background:#3b82f6;color:#fff;border:none;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
@@ -74,7 +71,6 @@ body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fa;col
 .modal-box p{color:#6b7280;margin-bottom:24px;font-size:14px;line-height:1.5}
 .modal-box .modal-buttons{display:flex;gap:10px;justify-content:center}
 .modal-box .modal-buttons button{flex:1}
-
 .mini-chat-modal{position:fixed;bottom:90px;right:20px;width:340px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 16px 36px rgba(0,0,0,0.18);display:none;flex-direction:column;overflow:hidden;z-index:260}
 .mini-chat-modal.active{display:flex}
 .mini-chat-header{background:#1f2937;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
@@ -82,13 +78,13 @@ body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fa;col
 .mini-chat-body{padding:16px;background:#f9fafb;display:flex;flex-direction:column;gap:12px}
 .mini-chat-msg{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;font-size:13px;color:#374151;line-height:1.45}
 .mini-chat-footer{padding:12px 16px;background:#fff;border-top:1px solid #e5e7eb;display:flex;gap:8px}
-
 .btn-google{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#374151}
 .btn-google:hover{background:#f9fafb}
 .app-layout{display:none;min-height:100vh}
 .app-layout.active{display:flex}
-.sidebar{width:240px;background:#1f2937;color:#fff;position:fixed;top:0;left:0;bottom:0;z-index:40;overflow-y:auto;display:flex;flex-direction:column}
-.sidebar-header{padding:16px 20px;border-bottom:1px solid #374151;font-size:18px;font-weight:700}
+.sidebar{width:240px;background:#1f2937;color:#fff;position:fixed;top:0;left:0;bottom:0;z-index:40;overflow-y:auto;display:flex;flex-direction:column;transition:transform 0.3s}
+.sidebar.closed{transform:translateX(-100%)}
+.sidebar-header{padding:16px 20px;border-bottom:1px solid #374151;font-size:18px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
 .sidebar-header:hover{background:#374151}
 .sidebar-nav{list-style:none;padding:16px 0;flex:1}
 .sidebar-nav li{padding:12px 20px;transition:0.2s;font-size:14px;display:flex;align-items:center;gap:10px}
@@ -274,12 +270,13 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
 .chat-widget{position:fixed;bottom:20px;right:20px;z-index:250}
 .chat-widget-btn{width:56px;height:56px;border-radius:50%;background:#3b82f6;color:#fff;border:none;font-size:24px;box-shadow:0 4px 12px rgba(59,130,246,0.4);transition:0.2s}
 .chat-widget-btn:hover{transform:scale(1.05);background:#2563eb}
+.sidebar-close-btn{display:none;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:0 4px}
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:39}
+.sidebar-overlay.active{display:block}
 @media(max-width:768px){
-  .sidebar{width:240px;transform:translateX(0);transition:transform 0.3s;box-shadow:4px 0 20px rgba(0,0,0,0.3)}
-  .sidebar.closed{transform:translateX(-100%)}
+  .sidebar{width:240px;transform:translateX(-100%);box-shadow:4px 0 20px rgba(0,0,0,0.3)}
+  .sidebar.open{transform:translateX(0)}
   .sidebar-close-btn{display:block!important}
-  .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:39}
-  .sidebar-overlay.active{display:block}
   .main-content{margin-left:0;width:100%}
   .mobile-menu-btn{display:block!important}
   .container{margin:10px auto;padding:0 8px}
@@ -294,15 +291,10 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
   .how-it-works{padding:24px}
   .step{flex-direction:column;align-items:flex-start;gap:8px}
 }
-.sidebar-close-btn{display:none;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:0 4px}
-.sidebar-header{display:flex;justify-content:space-between;align-items:center}
-    .mobile-menu-btn{display:none;background:none;border:none;color:#fff;font-size:24px}
-    .sidebar-close-btn{display:none;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:0 4px}
-.sidebar-header{display:flex;justify-content:space-between;align-items:center}
+.mobile-menu-btn{display:none;background:none;border:none;color:#fff;font-size:24px}
 </style>
 </head>
 <body>
-
 <div id="landingPage">
   <div class="landing-header"><div class="landing-logo" onclick="handleLogoClick()">📦 CargoTrack</div><button class="btn-login" id="headerLoginBtn" onclick="openAuthModal()">👤 Войти / Зарегистрироваться</button></div>
   <div class="landing-hero"><h1>Полный контроль заказов из Китая для тебя и твоих клиентов</h1><p>Автоматический расчет комиссии, фотоотчеты со склада и при распаковке, прозрачные статусы для покупателей.</p></div>
@@ -327,14 +319,9 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
   </div><p class="pricing-note">Лимит товаров считается суммарно по всем вашим СП за месяц. Количество СП не ограничено.</p></div>
   <div class="landing-footer"><div style="font-size:20px;font-weight:700">📦 CargoTrack</div><p>Учёт совместных покупок из Китая © 2026</p><p style="margin-top:16px"><a href="mailto:ideas.cargotrak@gmail.com" style="color:#9ca3af;text-decoration:none">ideas.cargotrak@gmail.com</a></p></div>
 </div>
-
 <div class="chat-widget" id="chatWidget"><button class="chat-widget-btn" onclick="handleChatWidgetClick()">💬</button></div>
-
 <div class="mini-chat-modal" id="guestChatModal">
-  <div class="mini-chat-header">
-    <span>💬 Чат поддержки</span>
-    <button class="mini-chat-close" onclick="closeGuestChat()">✕</button>
-  </div>
+  <div class="mini-chat-header"><span>💬 Чат поддержки</span><button class="mini-chat-close" onclick="closeGuestChat()">✕</button></div>
   <div class="mini-chat-body">
     <div class="mini-chat-msg">Авторизуйтесь, чтобы писать сообщения в чат поддержки.</div>
     <button class="btn-google" onclick="closeGuestChat();openAuthModal()" style="width:100%;padding:12px;font-size:14px">Войти через Google</button>
@@ -344,7 +331,6 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
     </div>
   </div>
 </div>
-
 <div class="modal-overlay" id="guestAuthModal">
   <div class="modal-box" style="padding:28px">
     <button class="modal-close" onclick="closeGuestAuth()">✕</button>
@@ -357,43 +343,39 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
     </div>
   </div>
 </div>
-
 <div class="app-layout" id="appLayout">
-<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
-<nav class="sidebar" id="sidebar">
-  <div class="sidebar-header">
-    <span onclick="handleLogoClick()" style="cursor:pointer">📦 CargoTrack</span>
-    <button class="sidebar-close-btn" onclick="closeSidebar()">✕</button>
-  </div>
-  <ul class="sidebar-nav" id="sidebarNav"></ul>
-</nav>
-    <div class="main-content">
-<div class="top-header">
-  <div style="display:flex;align-items:center;gap:12px">
-    <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
-    <h1 id="pageTitle">Рабочая среда</h1>
-  </div>
-  <div style="display:flex;align-items:center;gap:12px">
-    <div style="position:relative;cursor:pointer" onclick="toggleNotifications()">
-      <span style="font-size:24px">🔔</span>
-      <span id="notifBadge" style="display:none;position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;font-weight:600">0</span>
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <span onclick="handleLogoClick()" style="cursor:pointer">📦 CargoTrack</span>
+      <button class="sidebar-close-btn" onclick="closeSidebar()">✕</button>
     </div>
-    <div id="syncIndicator" class="sync-indicator">⏳ Подключение...</div>
-  </div>
-</div>
-
-<!-- Модальное окно уведомлений -->
-<div class="modal-bg" id="notifModal" style="z-index:150">
-  <div class="modal" style="max-width:500px;max-height:70vh;overflow-y:auto">
-    <h3>🔔 Уведомления</h3>
-    <div id="notifList" style="margin-top:12px"></div>
-    <div class="modal-actions">
-      <button class="ghost" onclick="markAllNotifsRead()">✓ Отметить все прочитанными</button>
-      <button class="ghost" onclick="closeModal('notifModal')">Закрыть</button>
+    <ul class="sidebar-nav" id="sidebarNav"></ul>
+  </nav>
+  <div class="main-content">
+    <div class="top-header">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+        <h1 id="pageTitle">Рабочая среда</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div style="position:relative;cursor:pointer" onclick="toggleNotifications()">
+          <span style="font-size:24px">🔔</span>
+          <span id="notifBadge" style="display:none;position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;font-weight:600">0</span>
+        </div>
+        <div id="syncIndicator" class="sync-indicator">⏳ Подключение...</div>
+      </div>
     </div>
-  </div>
-</div>
-
+    <div class="modal-bg" id="notifModal" style="z-index:150">
+      <div class="modal" style="max-width:500px;max-height:70vh;overflow-y:auto">
+        <h3>🔔 Уведомления</h3>
+        <div id="notifList" style="margin-top:12px"></div>
+        <div class="modal-actions">
+          <button class="ghost" onclick="markAllNotifsRead()">✓ Отметить все прочитанными</button>
+          <button class="ghost" onclick="closeModal('notifModal')">Закрыть</button>
+        </div>
+      </div>
+    </div>
     <div class="section" id="sectionProfile"><div class="container"><div class="card"><h2>👤 Личный кабинет</h2>
       <div class="field" style="margin-bottom:12px"><label>Имя</label><div class="row"><input id="profileName" style="flex:1"><button class="ghost" onclick="saveProfileName()">✏️ Сохранить</button></div></div>
       <div class="field" style="margin-bottom:12px"><label>Email</label><input id="profileEmail" disabled style="background:#f9fafb"></div>
@@ -403,19 +385,16 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
         <div style="margin-top:8px;font-size:13px;color:#6b7280">Действует до: <b id="profileExpiry">—</b></div>
         <div style="margin-top:4px;font-size:13px;color:#6b7280">Товаров за этот период: <b id="monthlyItemCount">0</b> / <span id="monthlyItemLimit">—</span></div>
       </div>
-        <div style="margin-top:16px;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px">
-  <b style="color:#1e40af">🎟️ Твой промокод для друга:</b>
-  <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
-    <code id="myFriendPromo" style="background:#fff;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:600;color:#3b82f6;flex:1">—</code>
-    <button class="ghost" onclick="copyMyPromo()">📋 Копировать</button>
-  </div>
-  <div style="margin-top:8px;font-size:12px;color:#6b7280">
-    Использовано: <b id="promoUsedCount">0</b> раз | Скидка другу: 10% на 3 месяца
-  </div>
-</div>
+      <div style="margin-top:16px;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px">
+        <b style="color:#1e40af">🎟️ Твой промокод для друга:</b>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+          <code id="myFriendPromo" style="background:#fff;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:600;color:#3b82f6;flex:1">—</code>
+          <button class="ghost" onclick="copyMyPromo()">📋 Копировать</button>
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:#6b7280">Использовано: <b id="promoUsedCount">0</b> раз | Скидка другу: 10% на 3 месяца</div>
+      </div>
       <button id="goToWorkspaceBtn" style="margin-top:16px;width:100%" onclick="showSection('workspace')">💼 Перейти в рабочую среду</button>
     </div></div></div>
-
     <div class="section" id="sectionWorkspace"><div class="container">
       <div id="expiredBanner" class="expired-banner" style="display:none"><div class="icon">⚠️</div><div class="title">Подписка истекла</div><div class="text" id="expiredBannerText">Режим только для просмотра.</div><button onclick="showSection('subscriptions')">💳 Продлить подписку</button></div>
       <div id="blockedWorkspace" style="display:none"><div class="blocked-workspace"><div class="icon">🔒</div><h3>Рабочая среда недоступна</h3><p>Для доступа к рабочей среде необходимо оформить подписку.</p><button class="big" onclick="showSection('subscriptions')">📋 Выбрать тариф</button></div></div>
@@ -439,7 +418,6 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
         </div>
       </div>
     </div></div>
-
     <div class="section" id="sectionSubscriptions"><div class="container"><div class="card"><h2>💳 Управление подпиской</h2>
       <div id="subCurrentUserBlock" style="padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;margin-bottom:16px">
         <b style="color:#166534">Текущий тариф:</b> <span class="plan-badge" id="subCurrentPlan">—</span>
@@ -452,9 +430,7 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
         <div class="price-card" id="priceCardScale"><h3>Масштаб</h3><div class="old-price">1 790 ₽/мес</div><div class="current-price">1 390 ₽<span>/мес</span></div><ul class="price-features"><li>✅ До 1 000 товаров в месяц</li><li>✅ Всё из тарифа Оптимальный</li><li>✅ Выгрузка отчётов в Excel</li><li>✅ API доступ</li></ul><button class="btn-plan outline" id="btnPlanScale" onclick="selectPlan('scale')">Выбрать тариф</button></div>
       </div>
     </div></div></div>
-
     <div class="section" id="sectionChat"><div class="container"><div class="card"><h2>💬 Чат с поддержкой</h2><div id="chatSlaBadge" class="sla-badge standard"><span class="dot"></span><span id="chatSlaText">⏱️ Среднее время ответа: 12 часов</span></div><div class="chat-window"><div class="chat-messages" id="userChatMessages"></div><div class="chat-input-row"><input type="text" id="userChatInput" placeholder="Напишите сообщение..." onkeydown="if(event.key==='Enter')sendUserMessage()"><button onclick="sendUserMessage()">Отправить</button></div></div></div></div></div>
-
     <div class="section" id="sectionFeedback"><div class="container">
       <div id="feedbackNoAccess" style="display:none"><div class="no-access-msg"><div class="icon">🔒</div><h3>Авторизируйтесь, чтобы задать вопросы</h3><p>Для отправки обратной связи необходимо войти в аккаунт.</p><button class="big" onclick="openAuthModal()">Войти</button></div></div>
       <div id="feedbackContent" style="display:none"><div class="card"><h2>💡 Помоги нам сделать CargoTrack удобнее</h2><p style="margin-bottom:16px;color:#6b7280">Расскажи, какой функции не хватает!</p>
@@ -465,73 +441,54 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
         <button id="feedbackSubmitBtn" onclick="sendFeedback()">Отправить идею</button><div id="feedbackStatus" class="feedback-status"></div>
       </div></div>
     </div></div>
-
     <div class="section" id="sectionAdmin"><div class="container">
       <div class="admin-tabs">
-  <div class="admin-tab active" onclick="showAdminTab('dashboard',this)">📊 Дашборд</div>
-  <div class="admin-tab" onclick="showAdminTab('users',this)">👥 Пользователи</div>
-  <div class="admin-tab" onclick="showAdminTab('chats',this)">💬 Чаты</div>
-  <div class="admin-tab" onclick="showAdminTab('activity',this)">📈 Активность</div>
-</div>
-     <div class="admin-section active" id="adminDashboard"><div class="admin-stats">
-  <div class="stat-card blue"><div class="label">Всего байеров</div><div class="value" id="statUsers">0</div></div>
-  <div class="stat-card green"><div class="label">Активных подписок</div><div class="value" id="statActive">0</div><div class="sub" id="statByPlan"></div></div>
-  <div class="stat-card orange"><div class="label">Выручка за месяц (факт)</div><div class="value" id="statRevenueMonth">0 ₽</div><button class="ghost" style="margin-top:8px;font-size:11px;padding:4px 8px" onclick="openMonthRevenueDetails()">📋 Подробнее</button></div>
-  <div class="stat-card purple"><div class="label">Выручка за всё время (факт)</div><div class="value" id="statRevenueTotal">0 ₽</div><div class="sub">Без промо на продление</div></div>
-</div></div>
+        <div class="admin-tab active" onclick="showAdminTab('dashboard',this)">📊 Дашборд</div>
+        <div class="admin-tab" onclick="showAdminTab('users',this)">👥 Пользователи</div>
+        <div class="admin-tab" onclick="showAdminTab('chats',this)">💬 Чаты</div>
+        <div class="admin-tab" onclick="showAdminTab('activity',this)">📈 Активность</div>
+      </div>
+      <div class="admin-section active" id="adminDashboard"><div class="admin-stats">
+        <div class="stat-card blue"><div class="label">Всего байеров</div><div class="value" id="statUsers">0</div></div>
+        <div class="stat-card green"><div class="label">Активных подписок</div><div class="value" id="statActive">0</div><div class="sub" id="statByPlan"></div></div>
+        <div class="stat-card orange"><div class="label">Выручка за месяц (факт)</div><div class="value" id="statRevenueMonth">0 ₽</div><button class="ghost" style="margin-top:8px;font-size:11px;padding:4px 8px" onclick="openMonthRevenueDetails()">📋 Подробнее</button></div>
+        <div class="stat-card purple"><div class="label">Выручка за всё время (факт)</div><div class="value" id="statRevenueTotal">0 ₽</div><div class="sub">Без промо на продление</div></div>
+      </div></div>
       <div class="admin-section" id="adminUsers"><div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px"><h3>Управление пользователями</h3><button class="ghost" onclick="loadAdminData().then(renderUsersTable)">🔄 Обновить</button></div>
         <div class="search-bar"><input type="text" id="userSearch" placeholder="Поиск по ID, имени или email..." oninput="filterUsers()"></div>
         <div class="table-wrap"><table><thead><tr><th>ID</th><th>Имя</th><th>Email</th><th>Тариф / Дата оконч.</th><th>Товары (исп. / ост. / лимит)</th><th>Действия</th></tr></thead><tbody id="usersTableBody"></tbody></table></div>
       </div></div>
-           <div class="admin-section" id="adminChats"><div class="card"><h3>Диалоги с пользователями</h3><div style="display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:12px"><div id="chatDialogsList" style="max-height:520px;overflow-y:auto"></div><div id="chatWindowArea"><div style="text-align:center;padding:40px;color:#6b7280"><div style="font-size:40px">💬</div><div>Выберите диалог слева</div></div></div></div></div></div>
-      </div></div>
-    <div class="admin-section" id="adminActivity">
-  <div class="card">
-    <h3>📊 Активность пользователей</h3>
-    <div class="admin-stats" style="margin-top:16px">
-      <div class="stat-card blue">
-        <div class="label">Онлайн сейчас</div>
-        <div class="value" id="statOnlineNow">0</div>
-        <div class="sub" id="statOnlineList"></div>
+      <div class="admin-section" id="adminChats"><div class="card"><h3>Диалоги с пользователями</h3><div style="display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:12px"><div id="chatDialogsList" style="max-height:520px;overflow-y:auto"></div><div id="chatWindowArea"><div style="text-align:center;padding:40px;color:#6b7280"><div style="font-size:40px">💬</div><div>Выберите диалог слева</div></div></div></div></div></div>
+      <div class="admin-section" id="adminActivity">
+        <div class="card">
+          <h3>📊 Активность пользователей</h3>
+          <div class="admin-stats" style="margin-top:16px">
+            <div class="stat-card blue"><div class="label">Онлайн сейчас</div><div class="value" id="statOnlineNow">0</div><div class="sub" id="statOnlineList"></div></div>
+            <div class="stat-card green"><div class="label">Всего авторизованных</div><div class="value" id="statTotalAuth">0</div></div>
+            <div class="stat-card orange"><div class="label">Прибыль за неделю</div><div class="value" id="statWeekRevenue">0 ₽</div><button class="ghost" style="margin-top:8px;font-size:11px;padding:4px 8px" onclick="openWeekRevenueDetails()">📋 Подробнее</button></div>
+            <div class="stat-card purple"><div class="label">Промокодов использовано</div><div class="value" id="statPromoUsed">0</div><button class="ghost" style="margin-top:8px;font-size:11px;padding:4px 8px" onclick="openPromoManager()">🎟️ Управление</button></div>
+          </div>
+          <h3 style="margin-top:24px">📅 Посещения</h3>
+          <div style="display:flex;align-items:center;gap:12px;margin:12px 0">
+            <button class="ghost" onclick="changeCalendarMonth(-1)">◀</button>
+            <b id="calendarMonthLabel" style="font-size:16px;min-width:180px;text-align:center"></b>
+            <button class="ghost" onclick="changeCalendarMonth(1)">▶</button>
+          </div>
+          <div id="visitsCalendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:16px"></div>
+          <div id="selectedDayInfo" style="padding:12px;background:#f9fafb;border-radius:8px;min-height:60px"></div>
+          <h3 style="margin-top:24px">👥 Сегодня на сайте</h3>
+          <div id="todayVisitsList" style="margin-top:12px;max-height:400px;overflow-y:auto"></div>
+        </div>
       </div>
-      <div class="stat-card green">
-        <div class="label">Всего авторизованных</div>
-        <div class="value" id="statTotalAuth">0</div>
-      </div>
-      <div class="stat-card orange">
-        <div class="label">Прибыль за неделю</div>
-        <div class="value" id="statWeekRevenue">0 ₽</div>
-        <button class="ghost" style="margin-top:8px;font-size:11px;padding:4px 8px" onclick="openWeekRevenueDetails()">📋 Подробнее</button>
-      </div>
-      <div class="stat-card purple">
-        <div class="label">Промокодов использовано</div>
-        <div class="value" id="statPromoUsed">0</div>
-        <button class="ghost" style="margin-top:8px;font-size:11px;padding:4px 8px" onclick="openPromoManager()">🎟️ Управление</button>
-      </div>
-    </div>
-
-    <h3 style="margin-top:24px">📅 Посещения</h3>
-    <div style="display:flex;align-items:center;gap:12px;margin:12px 0">
-      <button class="ghost" onclick="changeCalendarMonth(-1)">◀</button>
-      <b id="calendarMonthLabel" style="font-size:16px;min-width:180px;text-align:center"></b>
-      <button class="ghost" onclick="changeCalendarMonth(1)">▶</button>
-    </div>
-    <div id="visitsCalendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:16px"></div>
-    <div id="selectedDayInfo" style="padding:12px;background:#f9fafb;border-radius:8px;min-height:60px"></div>
-
-    <h3 style="margin-top:24px">👥 Сегодня на сайте</h3>
-    <div id="todayVisitsList" style="margin-top:12px;max-height:400px;overflow-y:auto"></div>
+    </div></div>
   </div>
 </div>
-    
 <div class="limit-modal-overlay" id="limitModal"><div class="limit-modal"><div class="icon">⚠️</div><h3>Лимит товаров превышен</h3><p id="limitModalText"></p><div class="upgrade-buttons" id="limitModalButtons"></div><button class="ghost" style="margin-top:16px" onclick="closeLimitModal()">Закрыть</button></div></div>
-
 <div class="modal-bg" id="newSheetModal"><div class="modal"><h3>Новый лист СП</h3><div class="field" style="margin-bottom:12px"><label>Название листа *</label><input id="newSheetName" placeholder="Например: Декабрь 2026"></div><div class="row"><div class="field" style="flex:1"><label>Курс юаня (1 ¥ = ₽)</label><input id="newSheetRate" type="number" step="0.01" value="14.1"></div><div class="field" style="flex:1"><label>Базовая комиссия (%)</label><input id="newSheetComm" type="number" step="0.1" value="15"></div></div><div class="field" style="margin:12px 0"><label>Участники (через запятую)</label><input id="newSheetMembers" placeholder="Аня, Боря, Вика"></div><div class="modal-actions"><button class="ghost" onclick="closeModal('newSheetModal')">Отмена</button><button onclick="createNewSheet()">Создать</button></div></div></div>
 <div class="modal-bg" id="settingsModal"><div class="modal"><h3>Настройки листа</h3><div class="field"><label>Курс юаня</label><input id="setRate" type="number" step="0.01"></div><div class="field"><label>Базовая комиссия %</label><input id="setComm" type="number" step="0.1"></div><div class="field"><label>Участники</label><input id="setMembers"></div><div style="border-top:1px solid #e5e7eb;margin:16px 0;padding-top:16px"><div class="field" style="margin-bottom:10px"><label>Управление листом</label><div class="row" style="gap:8px"><button class="ghost" onclick="renameCurrentSheet()">✏️ Переименовать</button><button class="ghost" onclick="duplicateSheet()">📄 Дублировать</button><button class="danger" onclick="deleteCurrentSheet()">🗑️ Удалить лист</button></div></div></div><div class="modal-actions"><button class="ghost" onclick="closeModal('settingsModal')">Отмена</button><button onclick="saveSettings()">Сохранить</button></div></div></div>
 <div class="modal-bg" id="trackModal"><div class="modal"><h3>Ввести трек-номер</h3><div class="field"><label>Трек-номер</label><input id="trackInput" placeholder="Например: LP001234567CN"></div><div class="modal-actions"><button class="ghost" onclick="closeModal('trackModal')">Отмена</button><button onclick="saveTrack()">Сохранить</button></div></div></div>
 <div class="modal-bg" id="reportModal"><div class="modal" style="max-width:700px;max-height:90vh;overflow-y:auto"><div id="printArea"></div><div class="modal-actions"><button class="ghost" onclick="closeModal('reportModal')">Закрыть</button><button onclick="downloadPDF()">📥 Скачать PDF</button></div></div></div>
-
 <div class="modal-bg" id="userInspectModal">
   <div class="modal" style="max-width:860px;max-height:88vh;overflow-y:auto">
     <h3 id="inspectTitle">Рабочая среда пользователя</h3>
@@ -541,10 +498,8 @@ td{padding:10px;border-bottom:1px solid #f3f4f6;vertical-align:middle}
     <div class="modal-actions"><button class="ghost" onclick="closeModal('userInspectModal')">Закрыть</button></div>
   </div>
 </div>
-
 <input type="file" id="photoFileInput" accept="image/*" style="display:none">
 <textarea id="pasteTrap" style="position:fixed;top:-1000px;left:-1000px;opacity:0"></textarea>
-
 <script>
 const firebaseConfig={apiKey:"AIzaSyDxzooKJyfUdpIW3TrKWD2IBbLXlKSo-tU",authDomain:"cargotrack-6d859.firebaseapp.com",projectId:"cargotrack-6d859",storageBucket:"cargotrack-6d859.firebasestorage.app",messagingSenderId:"45274676696",appId:"1:45274676696:web:4e6113344fe6f1774b46ad",measurementId:"G-4F4PWPVP2J"};
 firebase.initializeApp(firebaseConfig);
@@ -552,8 +507,17 @@ const db=firebase.firestore();const auth=firebase.auth();
 const ADMIN_EMAIL='dianadi5262@gmail.com';const FEEDBACK_EMAIL='ideas.cargotrak@gmail.com';
 const PLAN_NAMES={start:'Старт',optimal:'Оптимальный',scale:'Масштаб'};
 const PLAN_LIMITS={start:50,optimal:250,scale:1000};
-    // ===== ТРЕКИНГ И ОНЛАЙН =====
+const DAY_MS=24*60*60*1000;
+const AUTH_IDLE_LIMIT_MS=3*DAY_MS;
+const SUB_PERIOD_DAYS=30;
 let visitStartTime=null,onlineCheckInterval=null,unreadMessagesCount=0;
+let isSectionChanging=false;
+let calendarCurrentMonth=new Date(2026,11,1);
+let selectedDay=null;
+let notifUnsub=null;
+let allNotifications=[];
+
+function setSync(state){const el=document.getElementById('syncIndicator');if(state==='online'){el.textContent='🟢 Синхронизировано';el.className='sync-indicator online'}if(state==='syncing'){el.textContent='🟡 Сохранение...';el.className='sync-indicator syncing'}if(state==='offline'){el.textContent='🔴 Офлайн';el.className='sync-indicator offline'}}
 
 function trackVisit(uid,isAuth){
   db.collection('visits').add({userId:uid||'anonymous',isAuthorized:!!isAuth,startTime:Date.now(),timestamp:new Date().toISOString()}).catch(()=>{});
@@ -574,9 +538,6 @@ window.addEventListener('beforeunload',()=>{if(currentUser){updateOnlineStatus(c
 let inactivityTimer=null;
 function resetInactivityTimer(){clearTimeout(inactivityTimer);inactivityTimer=setTimeout(()=>{if(currentUser)updateOnlineStatus(currentUser.uid,false)},300000)}
 ['mousedown','keypress','scroll','touchstart'].forEach(e=>document.addEventListener(e,resetInactivityTimer));
-const DAY_MS=24*60*60*1000;
-const AUTH_IDLE_LIMIT_MS=3*DAY_MS;
-const SUB_PERIOD_DAYS=30;
 
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
@@ -598,8 +559,7 @@ let editingTrackId=null,activeNameFilter='',editingPhotoId=null;
 let allUsers=[],allTickets=[],allChats={},allPayments=[],adminUserStats={};
 let currentChatUserId=null,userName='',userEmail='',userPlan=null,userHasSubscription=false,userIsAuthorized=false,userSubscriptionExpired=false,userPlanExpiryDate=null,userPlanStartDate=null;
 const scannerState={};let sheetsListenerUnsub=null,userChatUnsub=null,adminChatsUnsub=null;
-let isSectionChanging=false;
-    
+
 function getLastActiveKey(uid){return 'cargotrack_last_active_'+uid}
 function touchActivity(uid){if(uid)localStorage.setItem(getLastActiveKey(uid),String(Date.now()))}
 
@@ -635,10 +595,10 @@ auth.onAuthStateChanged(async(user)=>{
       });
       userDoc=await db.collection('users').doc(user.uid).get();
     }
-       userData=userDoc.data();applyUserData();showApp();
-      trackVisit(user.uid,true);updateOnlineStatus(user.uid,true);resetInactivityTimer();
-if(onlineCheckInterval)clearInterval(onlineCheckInterval);
-onlineCheckInterval=setInterval(()=>{if(currentUser)updateOnlineStatus(currentUser.uid,true)},30000);
+    userData=userDoc.data();applyUserData();showApp();
+    trackVisit(user.uid,true);updateOnlineStatus(user.uid,true);resetInactivityTimer();
+    if(onlineCheckInterval)clearInterval(onlineCheckInterval);
+    onlineCheckInterval=setInterval(()=>{if(currentUser)updateOnlineStatus(currentUser.uid,true)},30000);
   }else{
     currentUser=null;userData=null;
     if(sheetsListenerUnsub){sheetsListenerUnsub();sheetsListenerUnsub=null}
@@ -646,7 +606,7 @@ onlineCheckInterval=setInterval(()=>{if(currentUser)updateOnlineStatus(currentUs
     if(userChatUnsub){userChatUnsub();userChatUnsub=null}
     if(adminChatsUnsub){adminChatsUnsub();adminChatsUnsub=null}
     showLanding();
-      trackVisit(null,false);
+    trackVisit(null,false);
   }
 });
 
@@ -681,6 +641,11 @@ function showApp(){
   document.getElementById('chatWidget').style.display='none';
   closeGuestChat();
   
+  // Инициализация сайдбара для мобильных
+  if(window.innerWidth<=768){
+    document.getElementById('sidebar').classList.add('closed');
+  }
+  
   document.getElementById('profileName').value=userName;
   document.getElementById('profileEmail').value=userEmail;
   document.getElementById('profileId').value='#CT-'+currentUser.uid.slice(0,8).toUpperCase();
@@ -694,14 +659,9 @@ function showApp(){
   showSection('workspace');
   updateHeaderButton();
   loadUnreadMessagesCount();
-      try{attachNotificationsListener()}catch(e){console.log('Notifications listener skipped:',e)}
+  try{attachNotificationsListener()}catch(e){console.log('Notifications listener skipped:',e)}
 }
 
-    // Инициализация сайдбара для мобильных
-if(window.innerWidth<=768){
-  document.getElementById('sidebar').classList.add('closed');
-}
-    
 function updateHeaderButton(){
   const btn=document.getElementById('headerLoginBtn');
   if(currentUser&&userData){btn.textContent='👤 '+userName;btn.onclick=()=>showSection('profile')}
@@ -715,11 +675,11 @@ function closeGuestChat(){document.getElementById('guestChatModal').classList.re
 
 async function loginWithGoogle(){
   try{
-const promoCode=(document.getElementById('registerPromoCode')?.value?.trim()||document.getElementById('guestChatPromo')?.value?.trim())||'';    const provider=new firebase.auth.GoogleAuthProvider();
+    const promoCode=(document.getElementById('registerPromoCode')?.value?.trim()||document.getElementById('guestChatPromo')?.value?.trim())||'';
+    const provider=new firebase.auth.GoogleAuthProvider();
     const result=await auth.signInWithPopup(provider);
     touchActivity(result.user.uid);
     closeGuestAuth();
-    
     if(promoCode){
       showToast('Применяем промокод...','info');
       const res=await applyPromoAtRegister(promoCode,result.user.uid);
@@ -748,13 +708,12 @@ function fallbackCopy(text,label){
   document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
   showToast(label,'success');
 }
-
 function copyMyPromo(){
   const promo=getUserFriendCode(currentUser.uid);
   copyText(promo,'Промокод скопирован: '+promo);
 }
-    
 function copyProfileId(){copyText(document.getElementById('profileId').value,'ID скопирован')}
+
 function loadUnreadMessagesCount(){
   if(!currentUser)return;
   if(userChatUnsub)userChatUnsub();
@@ -786,6 +745,7 @@ function markMessagesAsRead(){
   });
   batch.commit().catch(()=>{});
 }
+
 function buildSidebar(){
   const nav=document.getElementById('sidebarNav');
   let html='<li onclick="showSection(\'profile\')" id="navProfile">👤 Личный кабинет</li>';
@@ -796,7 +756,6 @@ function buildSidebar(){
     const isExpiredOrNoSub = userSubscriptionExpired || (!userHasSubscription && hasSheets);
     const wsLabel = isExpiredOrNoSub ? '👁️ Рабочая среда (просмотр)' : '💼 Рабочая среда';
     html+='<li onclick="showSection(\'workspace\')" id="navWorkspace">'+wsLabel+'</li>';
-    
     if(userHasSubscription){
       html+='<li onclick="showSection(\'subscriptions\')" id="navSubscriptions">💳 Подписки</li><li onclick="showSection(\'chat\')" id="navChat">💬 Поддержка</li><li onclick="showSection(\'feedback\')" id="navFeedback">💡 Обратная связь</li>';
     }else{
@@ -836,12 +795,6 @@ function showSection(section){
   if(section==='feedback')updateFeedbackAccess();
 }
 
-    function updateHeaderTitle(){
-  const titles={profile:'Личный кабинет',workspace:(userData&&userData.email===ADMIN_EMAIL)?'Рабочая среда':'Рабочая среда — '+userName,subscriptions:'Подписки',chat:'Поддержка',feedback:'Обратная связь',admin:'Админ-панель'};
-  const active=document.querySelector('.section.active');
-  if(active){const id=active.id.replace('section','').toLowerCase();document.getElementById('pageTitle').textContent=titles[id]||'Рабочая среда'}
-}
-    
 function toggleSidebar(){
   const sb=document.getElementById('sidebar');
   const overlay=document.getElementById('sidebarOverlay');
@@ -873,14 +826,16 @@ function openSidebar(){
   }
 }
 
+function updateHeaderTitle(){
+  const titles={profile:'Личный кабинет',workspace:(userData&&userData.email===ADMIN_EMAIL)?'Рабочая среда':'Рабочая среда — '+userName,subscriptions:'Подписки',chat:'Поддержка',feedback:'Обратная связь',admin:'Админ-панель'};
+  const active=document.querySelector('.section.active');
+  if(active){const id=active.id.replace('section','').toLowerCase();document.getElementById('pageTitle').textContent=titles[id]||'Рабочая среда'}
+}
+
 function updateProfileDisplay(){
   const badge=document.getElementById('profilePlanBadge'),expiry=document.getElementById('profileExpiry'),limit=document.getElementById('monthlyItemLimit'),goToBtn=document.getElementById('goToWorkspaceBtn');
   if(userData&&userData.email===ADMIN_EMAIL){
     badge.textContent='Админ';badge.className='plan-badge';badge.style.background='#10b981';expiry.textContent='∞ (бессрочно)';limit.textContent='∞';goToBtn.textContent='💼 Перейти в рабочую среду';goToBtn.onclick=()=>showSection('workspace');
-   // Показываем активную скидку друга
-  const friendDiscount=userData?.friendDiscount||0;
-  const discountExpiry=userData?.friendDiscountExpiry||0;
-  const hasActiveDiscount=friendDiscount>0&&Date.now()<discountExpiry;
   }else if(userHasSubscription){
     badge.textContent=PLAN_NAMES[userPlan]||'—';badge.className='plan-badge';badge.style.background=userSubscriptionExpired?'#ef4444':'';
     if(userPlanExpiryDate){const expStr=CalendarEngine.formatDate(userPlanExpiryDate);expiry.innerHTML=userSubscriptionExpired?'<span style="color:#ef4444">Истекла '+expStr+'</span>':expStr}else expiry.textContent='—';
@@ -888,7 +843,23 @@ function updateProfileDisplay(){
   }else{
     badge.textContent='—';badge.className='plan-badge none';badge.style.background='';expiry.textContent='—';limit.textContent='—';goToBtn.textContent='📋 Оформить подписку';goToBtn.onclick=()=>showSection('subscriptions');
   }
-      // Обновляем промокод в профиле
+  
+  // Показываем активную скидку друга
+  const friendDiscount=userData?.friendDiscount||0;
+  const discountExpiry=userData?.friendDiscountExpiry||0;
+  const hasActiveDiscount=friendDiscount>0&&Date.now()<discountExpiry;
+  if(hasActiveDiscount&&currentUser){
+    const discountDays=Math.ceil((discountExpiry-Date.now())/(24*60*60*1000));
+    const discountInfo=document.createElement('div');
+    discountInfo.style.cssText='margin-top:8px;padding:8px;background:#d1fae5;border-radius:6px;font-size:12px;color:#065f46';
+    discountInfo.innerHTML=`✅ Активна скидка друга: -${(friendDiscount*100).toFixed(0)}% (осталось ${discountDays} дн.)`;
+    const badgeEl=document.getElementById('profilePlanBadge');
+    if(badgeEl&&badgeEl.parentElement){
+      badgeEl.parentElement.appendChild(discountInfo);
+    }
+  }
+  
+  // Обновляем промокод в профиле
   if(currentUser){
     const myPromo=getUserFriendCode(currentUser.uid);
     const promoEl=document.getElementById('myFriendPromo');
@@ -896,27 +867,10 @@ function updateProfileDisplay(){
     if(promoEl)promoEl.textContent=myPromo;
     if(usedEl)usedEl.textContent=userData?.friendPromoUsed||0;
   }
-      // Показываем активную скидку друга
-  const friendDiscount=userData?.friendDiscount||0;
-  const discountExpiry=userData?.friendDiscountExpiry||0;
-  const hasActiveDiscount=friendDiscount>0&&Date.now()<discountExpiry;
-  
-  if(hasActiveDiscount&&currentUser){
-    const discountDays=Math.ceil((discountExpiry-Date.now())/(24*60*60*1000));
-    const discountInfo=document.createElement('div');
-    discountInfo.style.cssText='margin-top:8px;padding:8px;background:#d1fae5;border-radius:6px;font-size:12px;color:#065f46';
-    discountInfo.innerHTML=`✅ Активна скидка друга: -${(friendDiscount*100).toFixed(0)}% (осталось ${discountDays} дн.)`;
-    const badge=document.getElementById('profilePlanBadge');
-    if(badge&&badge.parentElement){
-      badge.parentElement.appendChild(discountInfo);
-    }
-  }
 }
 
 function saveProfileName(){if(!currentUser)return;const n=document.getElementById('profileName').value.trim();if(!n)return showToast('Введите имя','error');db.collection('users').doc(currentUser.uid).update({name:n});userData.name=n;userName=n;updateHeaderTitle();document.getElementById('userNameDisplay').textContent=userName;updateHeaderButton();showToast('Имя сохранено','success')}
 
-auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
-    
 function attachSheetsListener(){
   if(!currentUser)return;
   if(sheetsListenerUnsub){sheetsListenerUnsub();sheetsListenerUnsub=null}
@@ -987,13 +941,11 @@ function renderWorkspace(){
   const emptyEl=document.getElementById('emptyWorkspace');
   const contentEl=document.getElementById('workspaceContent');
   
-  // Определяем статус пользователя
   const isAdmin = userData && userData.email === ADMIN_EMAIL;
   const hasActiveSub = userHasSubscription && !userSubscriptionExpired;
-  const hadSubscription = userSubscriptionExpired || (!userHasSubscription && userPlanStartDate); // была, но закончилась/снята
+  const hadSubscription = userSubscriptionExpired || (!userHasSubscription && userPlanStartDate);
   const isExpiredOrRevoked = userSubscriptionExpired || (!userHasSubscription && sheetsCache.length > 0);
   
-  // Баннер для бывалых (была подписка, но закончилась/снята)
   if(isExpiredOrRevoked){
     expiredText.textContent='Подписка истекла или снята. Режим только для просмотра.';
     expiredBanner.style.display='block';
@@ -1001,7 +953,6 @@ function renderWorkspace(){
     expiredBanner.style.display='none';
   }
   
-  // НОВИЧКИ без подписки и без листов → экран блокировки
   if(!isAdmin && !hasActiveSub && !hadSubscription && sheetsCache.length === 0){
     blockedEl.style.display='block';
     emptyEl.style.display='none';
@@ -1009,7 +960,6 @@ function renderWorkspace(){
     return;
   }
   
-  // ЕСТЬ ЛИСТЫ → показываем контент (независимо от статуса подписки)
   if(sheetsCache.length > 0){
     blockedEl.style.display='none';
     emptyEl.style.display='none';
@@ -1020,7 +970,6 @@ function renderWorkspace(){
     return;
   }
   
-  // Нет листов, но была подписка (или активна) → пустой экран с кнопкой создания
   if(!isAdmin && !hasActiveSub && hadSubscription){
     blockedEl.style.display='none';
     emptyEl.style.display='block';
@@ -1028,17 +977,15 @@ function renderWorkspace(){
     return;
   }
   
-  // Активная подписка, нет листов → пустой экран
   blockedEl.style.display='none';
   emptyEl.style.display='block';
   contentEl.style.display='none';
 }
+
 function updateWorkspaceButtons(){
   const newSheetBtn=document.getElementById('newSheetBtn'),addItemBtn=document.getElementById('addItemBtn');
   const isAdmin = userData && userData.email === ADMIN_EMAIL;
   const hasActiveSub = userHasSubscription && !userSubscriptionExpired;
-  
-  // Блокируем добавление только если нет активной подписки и не админ
   const isAddingBlocked = !isAdmin && !hasActiveSub;
   
   if(isAddingBlocked){
@@ -1196,7 +1143,6 @@ async function addItem(){
   document.getElementById('addPrice').value='';
   try{
     const docRef=await db.collection('sheets').doc(s.id).collection('items').add(newItem);
-    // Проверяем, нет ли уже такого товара (защита от дублей при onSnapshot)
     if(!itemsCache.find(i=>i.id===docRef.id)){
       itemsCache.unshift({id:docRef.id,...newItem});
     }
@@ -1283,14 +1229,11 @@ function selectPlan(plan){
   if(userData&&userData.email===ADMIN_EMAIL){showToast('Админу не нужно менять тариф','info');return}
   if(!currentUser){openAuthModal();return}
   if(userHasSubscription&&userPlan===plan&&!userSubscriptionExpired){showToast('Этот тариф уже выбран','info');return}
-  
   const friendDiscount=userData?.friendDiscount||0;
   const discountExpiry=userData?.friendDiscountExpiry||0;
   const hasActiveDiscount=friendDiscount>0&&Date.now()<discountExpiry;
-  
   const basePrice=plan==='start'?290:plan==='optimal'?590:1390;
   const finalPrice=hasActiveDiscount?basePrice*(1-friendDiscount):basePrice;
-  
   const modal=document.createElement('div');
   modal.className='modal-bg active';
   modal.style.zIndex='160';
@@ -1325,7 +1268,6 @@ function applyPromoInCheckout(plan,basePrice){
   const msgEl=document.getElementById('checkoutPromoMsg');
   const priceBlock=document.getElementById('priceBlock');
   if(!code){msgEl.innerHTML='<span style="color:#dc2626">Введите промокод</span>';return}
-  
   if(code.startsWith('FRIEND-')){
     const friendUid=code.replace('FRIEND-','').toLowerCase();
     const friend=allUsers.find(u=>u.id===friendUid);
@@ -1337,14 +1279,12 @@ function applyPromoInCheckout(plan,basePrice){
       return;
     }
   }
-  
   db.collection('promos').where('code','==',code).get().then(snap=>{
     if(snap.empty){msgEl.innerHTML='<span style="color:#dc2626">Промокод не найден</span>';return}
     const promo=snap.docs[0].data();
     if(promo.validUntil&&Date.now()>promo.validUntil){msgEl.innerHTML='<span style="color:#dc2626">Срок промокода истёк</span>';return}
     if(promo.maxUses>0&&promo.usedCount>=promo.maxUses){msgEl.innerHTML='<span style="color:#dc2626">Промокод исчерпан</span>';return}
     if(promo.plan!=='any'&&promo.plan!==plan){msgEl.innerHTML='<span style="color:#dc2626">Промокод не подходит для этого тарифа</span>';return}
-    
     if(promo.type==='discount'){
       const disc=promo.discount||10;
       const newPrice=basePrice*(1-disc/100);
@@ -1359,9 +1299,7 @@ function applyPromoInCheckout(plan,basePrice){
 async function simulatePayment(plan,amount,usedFriendPromo){
   if(!currentUser)return;
   showToast('Обработка оплаты...','info');
-  
   try{
-    // Сохраняем оплату в Firebase
     await db.collection('payments').add({
       userId:currentUser.uid,
       userName:userName,
@@ -1372,8 +1310,6 @@ async function simulatePayment(plan,amount,usedFriendPromo){
       adminPromo:false,
       createdAt:Date.now()
     });
-    
-    // Обновляем подписку пользователя
     const now=Date.now();
     const expiry=CalendarEngine.addCalendarDays(now,SUB_PERIOD_DAYS);
     await db.collection('users').doc(currentUser.uid).update({
@@ -1382,7 +1318,6 @@ async function simulatePayment(plan,amount,usedFriendPromo){
       planExpiry:expiry,
       cycleStart:now
     });
-    
     showToast('✅ Оплата успешна! Подписка активирована на 30 дней','success');
     setTimeout(()=>location.reload(),1500);
   }catch(e){
@@ -1417,13 +1352,12 @@ function renderUserChatMessages(){
   const el=document.getElementById('userChatMessages');if(!el||!currentUser)return;
   const msgs=allChats[currentUser.uid]||[];
   if(!msgs.length){el.innerHTML='<div style="text-align:center;padding:40px;color:#9ca3af">Напишите сообщение — история переписки сохранится.</div>';return}
- el.innerHTML=msgs.map((m,idx)=>{
-  const isMine=m.sender==='user';
-  const isLast=idx===msgs.length-1;
-  const showRead=isLast&&!isMine&&m.read;
-  return `<div class="chat-msg ${isMine?'outgoing':'incoming'}"><div class="bubble">${escapeHtml(m.text||'')}</div><div class="time">${new Date(m.createdAt||Date.now()).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${showRead?'<span style="color:#10b981;font-size:10px;margin-left:4px">✓ Прочитано</span>':''}</div></div>`;
-}).join('');
-  // Автопрокрутка вниз
+  el.innerHTML=msgs.map((m,idx)=>{
+    const isMine=m.sender==='user';
+    const isLast=idx===msgs.length-1;
+    const showRead=isLast&&!isMine&&m.read;
+    return `<div class="chat-msg ${isMine?'outgoing':'incoming'}"><div class="bubble">${escapeHtml(m.text||'')}</div><div class="time">${new Date(m.createdAt||Date.now()).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${showRead?'<span style="color:#10b981;font-size:10px;margin-left:4px">✓ Прочитано</span>':''}</div></div>`;
+  }).join('');
   setTimeout(()=>{el.scrollTop=el.scrollHeight},100);
 }
 
@@ -1435,12 +1369,9 @@ async function sendUserMessage(){
   input.value='';
   touchActivity(currentUser.uid);
   const msg={userId:currentUser.uid,userName,userEmail,sender:'user',text,createdAt:Date.now(),read:false};
-  
-  // Мгновенное отображение без ожидания onSnapshot
   if(!allChats[currentUser.uid])allChats[currentUser.uid]=[];
   allChats[currentUser.uid].push(msg);
   renderUserChatMessages();
-  
   await db.collection('chats').add(msg);
 }
 
@@ -1506,7 +1437,6 @@ function attachAdminChatsListener(){
       renderAdminChats();
       if(currentChatUserId){
         openAdminChat(currentChatUserId);
-        // Автопрокрутка вниз
         setTimeout(()=>{
           const el=document.getElementById('adminChatMessages');
           if(el)el.scrollTop=el.scrollHeight;
@@ -1542,10 +1472,8 @@ async function loadAdminData(){
     allChats={};
     cSnap.docs.forEach(d=>{const data=d.data();if(!data.userId)return;if(!allChats[data.userId])allChats[data.userId]=[];allChats[data.userId].push({id:d.id,...data})});
     allPayments=pSnap.docs.map(d=>({id:d.id,...d.data()}));
-
     const sheetsByUser={};
     sSnap.docs.forEach(d=>{const s={id:d.id,...d.data()};if(!sheetsByUser[s.userId])sheetsByUser[s.userId]=[];sheetsByUser[s.userId].push(s)});
-
     adminUserStats={};
     await Promise.all(allUsers.map(async u=>{
       const uSheets=sheetsByUser[u.id]||[];
@@ -1569,7 +1497,7 @@ async function loadAdminData(){
   }catch(e){console.error(e)}
 }
 
-   function renderAdminDashboard(){
+function renderAdminDashboard(){
   const total=allUsers.length,byPlan={start:0,optimal:0,scale:0};
   allUsers.forEach(u=>{const sub=computeSubscriptionState(u);if(!sub.expired&&byPlan[sub.plan]!==undefined)byPlan[sub.plan]++});
   document.getElementById('statUsers').textContent=total;
@@ -1619,11 +1547,9 @@ function openMonthRevenueDetails(){
   document.body.appendChild(modal);
 }
 
-let calendarCurrentMonth=new Date(2026,11,1);
-let selectedDay=null;
-
 function changeCalendarMonth(delta){
   calendarCurrentMonth=new Date(calendarCurrentMonth.getFullYear(),calendarCurrentMonth.getMonth()+delta,1);
+  selectedDay=null;
   renderActivityTab();
 }
 
@@ -1687,7 +1613,7 @@ async function renderActivityTab(){
       if(total>0){bg='#eff6ff';color='#1e40af';border='1px solid #bfdbfe'}
       if(isSelected){bg='#3b82f6';color='#fff';border='1px solid #3b82f6'}
       if(isToday&&!isSelected){border='2px solid #3b82f6'}
-      html+=`<div onclick="openDayDetails(${d})" style="background:${bg};color:${color};border:${border};border-radius:8px;padding:10px 4px;text-align:center;cursor:pointer;transition:0.15s;font-size:13px;font-weight:500" onmouseover="if(${!isSelected})this.style.transform='scale(1.05)'" onmouseout="if(${!isSelected})this.style.transform='scale(1)'">
+      html+=`<div onclick="openDayDetails(${d})" style="background:${bg};color:${color};border:${border};border-radius:8px;padding:10px 4px;text-align:center;cursor:pointer;transition:0.15s;font-size:13px;font-weight:500" onmouseover="if(!${isSelected})this.style.transform='scale(1.05)'" onmouseout="if(!${isSelected})this.style.transform='scale(1)'">
         <div>${d}</div>
         ${total>0?`<div style="font-size:10px;margin-top:2px;opacity:0.8">${total}</div>`:''}
       </div>`;
@@ -1725,10 +1651,8 @@ function openDayDetails(day){
   const year=calendarCurrentMonth.getFullYear();
   const month=calendarCurrentMonth.getMonth();
   const dateStr=day+'.'+(month+1)+'.'+year;
-  
   const authVisits=info.visits.filter(v=>v.isAuthorized);
   const anonVisits=info.visits.filter(v=>!v.isAuthorized);
-  
   const grouped={};
   info.visits.forEach(v=>{
     const key=v.isAuthorized?v.userId:'anon';
@@ -1736,7 +1660,6 @@ function openDayDetails(day){
     grouped[key].visits.push(v);
     if(v.endTime)grouped[key].totalTime+=Math.floor((v.endTime-v.startTime)/60000);
   });
-  
   let html='<div style="max-height:60vh;overflow-y:auto">';
   if(Object.keys(grouped).length){
     html+='<h4 style="margin-bottom:8px;color:#10b981">👤 Авторизованные: '+authVisits.length+'</h4>';
@@ -1764,7 +1687,6 @@ function openDayDetails(day){
     html+='<div style="color:#9ca3af;text-align:center;padding:20px">Нет данных</div>';
   }
   html+='</div>';
-  
   const modal=document.createElement('div');
   modal.className='modal-bg active';
   modal.style.zIndex='160';
@@ -1850,7 +1772,6 @@ function inspectUserWorkspace(userId){
   document.getElementById('inspectSummary').innerHTML=`Тариф: <b>${u.email===ADMIN_EMAIL?'Админ':(PLAN_NAMES[st.sub.plan]||'Без подписки')}</b> • Листов: <b>${st.sheets.length}</b> • Товаров: <b>${st.used}</b> (осталось: <b>${st.remaining??'∞'}</b>)`;
   const tabsEl=document.getElementById('inspectSheetsTabs');
   if(!st.sheets.length){tabsEl.innerHTML='<div style="color:#9ca3af">У пользователя нет листов</div>';document.getElementById('inspectItemsBody').innerHTML='';document.getElementById('userInspectModal').classList.add('active');return}
-  
   function renderSheet(sheetId){
     tabsEl.innerHTML=st.sheets.map(s=>`<div class="sheet-tab ${s.id===sheetId?'active':''}" data-sid="${s.id}">${s.name}</div>`).join('');
     tabsEl.querySelectorAll('.sheet-tab').forEach(t=>t.onclick=()=>renderSheet(t.dataset.sid));
@@ -1858,8 +1779,6 @@ function inspectUserWorkspace(userId){
     const calc=st.sheetCalcMap[sheetId]||{};
     const sheet=st.sheets.find(s=>s.id===sheetId);
     const rate=sheet?.rate||14.1;
-    
-    // Таблица товаров с фото
     let html='<table style="min-width:650px"><thead><tr><th>Фото</th><th>Имя</th><th>Параметры</th><th>Цена ¥</th><th>Трек</th><th>Статусы</th></tr></thead><tbody>';
     if(!items.length){
       html+='<tr><td colspan="6" style="text-align:center;color:#9ca3af;padding:20px">Нет товаров</td></tr>';
@@ -1871,15 +1790,12 @@ function inspectUserWorkspace(userId){
       });
     }
     html+='</tbody></table>';
-    
-    // Калькулятор
     const msk=parseFloat(calc.msk)||0,kazan=parseFloat(calc.kazan)||0,totalWeight=parseFloat(calc.totalWeight)||0;
     const td=msk+kazan;
     const members=sheet?.members||[];
     const weights=calc.weights||{},payments=calc.payments||{};
     const scw=members.reduce((a,m)=>a+(parseFloat(weights[m])||0),0);
     const pw=Math.max(0,totalWeight-scw),pk=totalWeight>0?td/totalWeight:0;
-    
     html+='<div style="margin-top:20px;padding:16px;background:#f9fafb;border-radius:8px"><h4 style="margin-bottom:12px;color:#111">🧮 Калькулятор доставки</h4>';
     html+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">`;
     html+=`<div style="background:#fff;padding:10px;border-radius:6px;border:1px solid #e5e7eb"><div style="font-size:11px;color:#6b7280">Доставка до МСК</div><div style="font-size:16px;font-weight:600">${msk.toFixed(2)} ₽</div></div>`;
@@ -1889,8 +1805,6 @@ function inspectUserWorkspace(userId){
     html+=`<div style="background:#eff6ff;padding:10px;border-radius:6px;border:1px solid #bfdbfe"><div style="font-size:11px;color:#1e40af">Вес упаковки</div><div style="font-size:16px;font-weight:600;color:#1e40af">${pw.toFixed(2)} кг</div></div>`;
     html+=`<div style="background:#eff6ff;padding:10px;border-radius:6px;border:1px solid #bfdbfe"><div style="font-size:11px;color:#1e40af">Сумма за кг</div><div style="font-size:16px;font-weight:600;color:#1e40af">${pk.toFixed(2)} ₽</div></div>`;
     html+=`</div>`;
-    
-    // Таблица по клиентам
     if(members.length>0){
       html+='<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:12px"><thead><tr style="background:#f9a8d4"><th style="padding:6px;border:1px solid #fbcfe8">Имя</th><th style="padding:6px;border:1px solid #fbcfe8">Вес</th><th style="padding:6px;border:1px solid #fbcfe8">Вес упак.</th><th style="padding:6px;border:1px solid #fbcfe8">Факт. ст-ть</th><th style="padding:6px;border:1px solid #fbcfe8">Оплаты</th><th style="padding:6px;border:1px solid #fbcfe8">Разница</th></tr></thead><tbody>';
       members.forEach(m=>{
@@ -1901,7 +1815,6 @@ function inspectUserWorkspace(userId){
       html+='</tbody></table>';
     }
     html+='</div>';
-    
     document.getElementById('inspectItemsBody').innerHTML=`<tr><td colspan="6" style="padding:0">${html}</td></tr>`;
   }
   renderSheet(st.sheets[0].id);
@@ -1912,19 +1825,16 @@ function filterUsers(){renderUsersTable()}
 
 async function changeUserPlan(userId){
   const user=allUsers.find(u=>u.id===userId);if(!user)return;
- const choice=prompt('Назначить тариф на 30 дней:\nstart (50), optimal (250), scale (1000), none (снять)',user.plan||'start');
+  const choice=prompt('Назначить тариф на 30 дней:\nstart (50), optimal (250), scale (1000), none (снять)',user.plan||'start');
   if(!choice)return;
   const np=choice.trim().toLowerCase();
   if(!['start','optimal','scale','none'].includes(np)){showToast('Неверный тариф','error');return}
   const now=Date.now();
   const expiry=CalendarEngine.addCalendarDays(now,SUB_PERIOD_DAYS);
-  
-  // При снятии подписки сохраняем planStartDate — это маркер "бывалого" пользователя
   const existingStartDate = user.planStartDate || now;
   const payload=np==='none'
     ?{plan:null,planExpiry:null,cycleStart:null,planStartDate:existingStartDate}
     :{plan:np,planStartDate:now,planExpiry:expiry,cycleStart:now};
-    
   await db.collection('users').doc(userId).update(payload);
   showToast(np==='none'?'Подписка снята':'Тариф назначен до '+CalendarEngine.formatDate(expiry),'success');
   await loadAdminData();renderUsersTable();renderAdminDashboard();
@@ -1939,7 +1849,7 @@ async function toggleUserStatus(userId){
   showToast('Статус изменён','success');
   loadAdminData().then(renderUsersTable);
 }
-    
+
 function renderAdminChats(){
   const list=document.getElementById('chatDialogsList');
   const userIds=Object.keys(allChats).sort((a,b)=>{
@@ -1988,13 +1898,13 @@ function openAdminChat(userId){
 
 async function notifyFriendPromoUsed(friendUid,newUserUid){
   try{
-    await db.collection('chats').add({
+    await db.collection('notifications').add({
       userId:friendUid,
-      sender:'system',
-      text:`🎉 Ваш промокод использован! Новый пользователь зарегистрировался по вашему коду. Вам начислена скидка 10% на 3 месяца.`,
+      type:'promo_used',
+      title:'🎉 Промокод использован!',
+      text:'Ваш друг зарегистрировался по вашему промокоду. Вам начислена скидка 10% на 3 месяца.',
       createdAt:Date.now(),
-      read:false,
-      type:'promo_notification'
+      read:false
     });
   }catch(e){console.error('Notification error:',e)}
 }
@@ -2007,20 +1917,17 @@ async function deleteAdminChat(userId){
   document.getElementById('chatWindowArea').innerHTML='<div style="text-align:center;padding:40px;color:#6b7280"><div style="font-size:40px">💬</div><div>Выберите диалог слева</div></div>';
   renderAdminChats();showToast('Диалог удалён','success');
 }
-    
-// Автообновление каждые 3 секунды
-setInterval(()=>{
-  if(currentUser&&userData){
-    db.collection('users').doc(currentUser.uid).get().then(doc=>{
-      if(doc.exists){
-        const newData=doc.data();const sub=computeSubscriptionState(newData);
-        const planChanged=sub.plan!==userPlan||sub.expired!==userSubscriptionExpired;
-        const itemsChanged=typeof newData.usedItemsCount==='number'&&newData.usedItemsCount!==allUserItemsCount;
-        if(planChanged||itemsChanged){userData=newData;applyUserData();updateProfileDisplay();updatePlanDisplay();updateSubscriptionsDisplay();updateWorkspaceButtons();renderWorkspace();buildSidebar()}
-      }
-    }).catch(()=>{});
-  }
-},3000);
+
+async function sendAdminMessage(){
+  const input=document.getElementById('adminChatInput');const text=input?.value?.trim();if(!text||!currentChatUserId)return;
+  const msg={userId:currentChatUserId,sender:'admin',text,createdAt:Date.now(),read:false};
+  input.value='';
+  if(!allChats[currentChatUserId])allChats[currentChatUserId]=[];
+  allChats[currentChatUserId].push(msg);
+  renderAdminChats();
+  if(currentChatUserId)openAdminChat(currentChatUserId);
+  await db.collection('chats').add(msg);
+}
 
 // ===== СИСТЕМА ПРОМОКОДОВ =====
 async function openPromoManager(){
@@ -2122,21 +2029,16 @@ function getUserFriendCode(uid){return 'FRIEND-'+uid.slice(0,6).toUpperCase()}
 async function applyPromoAtRegister(code,userUid){
   if(!code)return{success:false};
   const upperCode=code.trim().toUpperCase();
-  
-  // Проверяем промо админа
   try{
     const snap=await db.collection('promos').where('code','==',upperCode).get();
     if(!snap.empty){
       const promo=snap.docs[0].data();
       const promoId=snap.docs[0].id;
       if(promo.maxUses>0&&promo.usedCount>=promo.maxUses)return{success:false,message:'Промокод исчерпан'};
-      
       await db.collection('promos').doc(promoId).update({usedCount:firebase.firestore.FieldValue.increment(1)});
-      
       const now=Date.now();
       const extensionDays=promo.days||30;
       const newExpiry=now+extensionDays*24*60*60*1000;
-      
       await db.collection('users').doc(userUid).update({
         plan:promo.type==='free'?'start':(userData?.plan||'start'),
         planExpiry:newExpiry,
@@ -2144,31 +2046,17 @@ async function applyPromoAtRegister(code,userUid){
         appliedPromo:upperCode,
         promoType:promo.type
       });
-      
       return{success:true,message:'Промокод применён: +'+extensionDays+' дней'};
     }
   }catch(e){console.error(e)}
-  
-  // Проверяем промо друга
   if(upperCode.startsWith('FRIEND-')){
     const friendUid=upperCode.replace('FRIEND-','').toLowerCase();
     const friendDoc=await db.collection('users').doc(friendUid).get();
     if(friendDoc.exists){
       const friendData=friendDoc.data();
-     if(!friendData.friendPromoUsed){
-        // Друг получает скидку 10%
+      if(!friendData.friendPromoUsed){
         await db.collection('users').doc(userUid).update({friendDiscount:0.1,friendDiscountExpiry:Date.now()+90*24*60*60*1000});
-        
-        // Отправляем уведомление другу через коллекцию notifications
-        await db.collection('notifications').add({
-          userId:friendUid,
-          type:'promo_used',
-          title:'🎉 Промокод использован!',
-          text:'Ваш друг зарегистрировался по вашему промокоду. Вам начислена скидка 10% на 3 месяца.',
-          createdAt:Date.now(),
-          read:false
-        });
-        
+        await notifyFriendPromoUsed(friendUid,userUid);
         await db.collection('users').doc(friendUid).update({friendPromoUsed:true});
         return{success:true,message:'Промокод друга применён! Скидка 10% на 3 месяца'};
       }else{
@@ -2176,14 +2064,10 @@ async function applyPromoAtRegister(code,userUid){
       }
     }
   }
-  
   return{success:false,message:'Промокод не найден'};
 }
 
-    // ===== УВЕДОМЛЕНИЯ =====
-let notifUnsub=null;
-let allNotifications=[];
-
+// ===== УВЕДОМЛЕНИЯ =====
 function attachNotificationsListener(){
   if(!currentUser)return;
   if(notifUnsub)notifUnsub();
@@ -2220,12 +2104,10 @@ function toggleNotifications(){
 function renderNotifications(){
   const list=document.getElementById('notifList');
   if(!list)return;
-  
   if(!allNotifications.length){
     list.innerHTML='<div style="text-align:center;padding:40px;color:#9ca3af">Нет уведомлений</div>';
     return;
   }
-  
   list.innerHTML=allNotifications.map(n=>`
     <div style="padding:12px;background:${n.read?'#f9fafb':'#eff6ff'};border-radius:8px;margin-bottom:8px;border-left:3px solid ${n.read?'#e5e7eb':'#3b82f6'}">
       <div style="font-weight:600;margin-bottom:4px">${n.title||'Уведомление'}</div>
@@ -2246,7 +2128,21 @@ async function markAllNotifsRead(){
   await batch.commit();
   showToast('Все уведомления отмечены прочитанными','success');
 }
-    
+
+// Автообновление каждые 3 секунды
+setInterval(()=>{
+  if(currentUser&&userData){
+    db.collection('users').doc(currentUser.uid).get().then(doc=>{
+      if(doc.exists){
+        const newData=doc.data();const sub=computeSubscriptionState(newData);
+        const planChanged=sub.plan!==userPlan||sub.expired!==userSubscriptionExpired;
+        const itemsChanged=typeof newData.usedItemsCount==='number'&&newData.usedItemsCount!==allUserItemsCount;
+        if(planChanged||itemsChanged){userData=newData;applyUserData();updateProfileDisplay();updatePlanDisplay();updateSubscriptionsDisplay();updateWorkspaceButtons();renderWorkspace();buildSidebar()}
+      }
+    }).catch(()=>{});
+  }
+},3000);
+
 initPhotoUpload();
 </script>
 </body>
